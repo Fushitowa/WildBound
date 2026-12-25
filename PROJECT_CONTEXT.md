@@ -1,0 +1,88 @@
+# WILDBOUND — Project Context for AI Handoff
+
+## Purpose of this document
+
+Use this file to understand the current project before suggesting or making changes. Inspect the relevant source and run the project before assuming this description is still current.
+
+## Project identity
+
+- **Name:** WILDBOUND
+- **Genre:** 3D top-down, open-world hardcore survival in a post-apocalyptic setting.
+- **Setting:** A chemical catastrophe devastated settlements and wildlife. Nature is reclaiming the abandoned world; contaminated areas and mutated creatures are planned.
+- **Visual direction:** Realistic 3D environment composition viewed from above, with overgrown vegetation, ruined infrastructure, fog, and environmental storytelling. The current art is procedural blockout geometry, not final realistic art.
+- **Current runnable engine:** Godot 4.5.1, using GDScript and Godot's Mobile renderer configuration.
+- **Original engine direction:** The project began with an Unreal Engine 5 C++ request. A separate `Unreal/Wildbound/` scaffold and architecture notes may still exist, but the playable project and current feature work are in the Godot project at the repository root. Do not assume the Unreal scaffold is the active game or silently migrate engines.
+
+## Current playable state
+
+The startup scene is `world/scenes/wildbound_world.tscn`. Its script builds a procedural, stylized regional map with seven authored areas:
+
+1. Abandoned town
+2. Dense forest
+3. Rural countryside
+4. Industrial wasteland
+5. Military facility
+6. Research facility
+7. Chemical exclusion zone
+
+The authored map contains connected road ribbons, a river and crossings, simple buildings, limited building collision, wrecked vehicles, rubble, barrels, trees, grass, fog, and a late-afternoon directional light. The authored map is scaled up by 2.5 in the world builder. This is a large blockout, not a measured real-world map.
+
+A male survivor test character is generated from primitive meshes. It has a capsule collider, gravity, movement, turning, sprinting, and an R-key respawn. The camera follows the player and supports Q/E rotation and mouse-wheel zoom. The HUD includes static survival bars and hotbar slots; these are visual mockups and are not connected to survival or inventory gameplay.
+
+Seeded wilderness chunks stream around the player. Chunk coordinates determine their seed, nearby chunks are generated, and distant chunks are freed. Foliage uses MultiMesh. The chunks currently use flat terrain and simple collision. Procedural chunks do not add roads, settlements, buildings, enemies, loot, or persistent world changes.
+
+## Controls
+
+- **WASD or arrow keys:** Move relative to the camera
+- **Shift:** Sprint
+- **Q / E:** Rotate the camera
+- **Mouse wheel:** Zoom
+- **R:** Respawn at the authored start point; falling below the world also triggers respawn
+
+## Repository map
+
+```text
+project.godot                       Godot project settings and startup scene
+world/
+  README.md                         Short map and controls summary
+  scenes/wildbound_world.tscn       Main playable scene
+  scripts/
+    wildbound_world.gd              Creates the authored seven-region blockout
+    player_survivor.gd              Survivor movement, primitive visuals, collision, respawn
+    top_down_camera.gd              Follow, zoom, and rotation camera
+    procedural_world.gd             Deterministic streamed wilderness chunks and foliage
+  docs/PROCEDURAL_WORLD.md          Chunk behavior and limitations
+Unreal/Wildbound/                   Separate earlier UE5 architecture scaffold, not active Godot gameplay
+```
+
+## Engineering notes and current limitations
+
+- The project is early-stage and primarily procedural blockout code. It has no production character, environment, animation, sound, or UI assets.
+- The 2.5 world scale and `top_level` player/camera/chunk nodes are deliberate parts of the current setup. Inspect coordinate spaces before changing or removing them.
+- Authored road ribbons and environmental props are visual meshes. Not every road, vehicle, prop, or river section has gameplay collision.
+- Most building interiors are visual blockouts. The survival HUD and hotbar do not represent live gameplay state.
+- The streaming terrain is flat. It should not be described as a finished terrain or a complete open world.
+- No enemy AI, combat, inventory, crafting, base building, weather simulation, day/night cycle, save/load, map discovery, or real survival-stat simulation is implemented.
+- The intended long-term game is not restricted to the Philippines. A Philippines map experiment was later reverted in favor of the earlier seven-region survival map.
+
+## Validation history
+
+The project has been launched with Godot 4.5.1 in editor/headless mode. A real GDScript launch blocker was found in `procedural_world.gd`: mixed tabs and spaces. The file indentation was normalized, and the project was subsequently started in Godot's `WILDBOUND (DEBUG)` window with the restored map visible. Continue to validate changes by opening/running the actual project; headless startup alone does not verify movement, camera feel, visuals, or collision.
+
+## Suggested next development steps
+
+1. Run the project and confirm player movement, respawn, camera follow, and collision on the current machine.
+2. Replace the primitive blockout in one small vertical slice with authored or licensed 3D assets and materials, keeping the top-down silhouette readable.
+3. Improve the starter town and forest route: robust walkable surfaces, explicit collision for gameplay obstacles, navigable interiors, and clear landmarks.
+4. Profile the chunk streamer and set target chunk density, draw distance, and mobile performance budgets before expanding content.
+5. Convert the static HUD into data-driven UI only after real health, hunger, thirst, and stamina components exist.
+6. Add systems one at a time with clear ownership and validation. Avoid implementing all planned gameplay systems as placeholders.
+
+## Working guidance for the next AI
+
+- Treat this document as context, not as a replacement for the user's latest request.
+- Inspect the current files and project state before editing. Preserve working behavior and avoid broad rewrites when a focused fix will work.
+- The current active project is Godot 4.5.1. Use Godot/GDScript conventions unless the user explicitly changes engine direction.
+- Report what is implemented versus mocked or planned. Do not claim realistic assets, accurate geography, complete interiors, or gameplay systems that are not present.
+- When the user asks to fix a bug, reproduce it in the actual game, inspect the Godot debugger output, fix the cause, and verify the game launches and behaves afterward.
+- Keep the user's Git workflow in mind. For code or documentation changes, provide a concise commit message in the final response.
