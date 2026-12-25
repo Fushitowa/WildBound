@@ -4,7 +4,7 @@ extends CharacterBody3D
 @export var sprint_speed: float = 175.0
 @export var acceleration: float = 720.0
 @export var turn_speed: float = 9.0
-@export var respawn_position := Vector3(-430.0, 15.0, 220.0)
+@export var respawn_position := Vector3(-430.0, 1.0, 220.0)
 
 var camera_rig: Camera3D
 var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
@@ -24,8 +24,8 @@ func _physics_process(delta: float) -> void:
     if camera_rig == null:
         camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
     var input := Vector2(
-        float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),
-        float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
+        float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
+        float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
     )
     if input.length_squared() > 1.0:
         input = input.normalized()

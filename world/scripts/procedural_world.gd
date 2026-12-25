@@ -132,7 +132,6 @@ func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
     var normals := PackedVector3Array()
     var colors := PackedColorArray()
     var indices := PackedInt32Array()
-    var faces := PackedVector3Array()
     var stride := terrain_segments + 1
     var min_x := key.x * chunk_size
     var min_z := key.y * chunk_size
@@ -141,7 +140,7 @@ func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
         for x in range(stride):
             var world_x := min_x + float(x) / terrain_segments * chunk_size
             var world_z := min_z + float(z) / terrain_segments * chunk_size
-            var height := _terrain_height(world_x, world_z)
+            var height := 0.0
             vertices.append(Vector3(float(x) / terrain_segments * chunk_size, height, float(z) / terrain_segments * chunk_size))
             normals.append(Vector3.UP)
             var shade := height_noise.get_noise_2d(world_x + 731.0, world_z - 419.0) * 0.035
@@ -154,9 +153,6 @@ func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
             var c := a + stride
             var d := c + 1
             indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
-
-    for index in indices:
-        faces.append(vertices[index])
 
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
@@ -174,14 +170,19 @@ func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
     terrain.name = "GeneratedTerrain"
     terrain.mesh = mesh
 
-    var body := StaticBody3D.new()
-    body.name = "TerrainCollision"
-    var collision := CollisionShape3D.new()
-    var shape := ConcavePolygonShape3D.new()
-    shape.set_faces(faces)
-    collision.shape = shape
-    body.add_child(collision)
-    terrain.add_child(body)
+    var center_x := (key.x + 0.5) * chunk_size
+    var center_z := (key.y + 0.5) * chunk_size
+    var is_starting_area := absf(center_x) < 900.0 and absf(center_z) < 780.0
+    if not is_starting_area:
+        var body := StaticBody3D.new()
+        body.name = "FlatTerrainCollision"
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(chunk_size, 2.0, chunk_size)
+        collision.shape = shape
+        collision.position.y = -1.0
+        body.add_child(collision)
+        terrain.add_child(body)
     return terrain
 
 func _edge_blend(world_x: float, world_z: float) -> float:
@@ -189,8 +190,8 @@ func _edge_blend(world_x: float, world_z: float) -> float:
     var outside_z := maxf(0.0, absf(world_z) - 650.0)
     return clampf(maxf(outside_x, outside_z) / 310.0, 0.0, 1.0)
 
-func _terrain_height(world_x: float, world_z: float) -> float:
-    return height_noise.get_noise_2d(world_x, world_z) * 25.0 * _edge_blend(world_x, world_z)
+func _terrain_height(_world_x: float, _world_z: float) -> float:
+    return 0.0
 
 func _add_tree_instances(chunk: Node3D, positions: Array[Vector3], scales: Array[float], tints: Array[Color]) -> void:
     if positions.is_empty():
@@ -208,9 +209,9 @@ func _add_multi_mesh(parent: Node3D, label: String, mesh: Mesh, positions: Array
     multi.instance_count = positions.size()
     for i in range(positions.size()):
         var scale := scales[i]
-        var basis := Basis(Vector3.UP, float(i) * 2.399).scaled(Vector3.ONE * scale)
+        var instance_basis := Basis(Vector3.UP, float(i) * 2.399).scaled(Vector3.ONE * scale)
         var origin := positions[i] + Vector3(0.0, y_offset * scale, 0.0)
-        multi.set_instance_transform(i, Transform3D(basis, origin))
+        multi.set_instance_transform(i, Transform3D(instance_basis, origin))
         multi.set_instance_color(i, tints[i])
     var instances := MultiMeshInstance3D.new()
     instances.name = label
@@ -228,9 +229,9 @@ func _add_ground_cover(chunk: Node3D, key: Vector2i, rng: RandomNumberGenerator)
         var x := rng.randf_range(0.0, chunk_size)
         var z := rng.randf_range(0.0, chunk_size)
         var scale := rng.randf_range(0.6, 1.6)
-        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale)
+        var instance_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale)
         var ground_y := _terrain_height(key.x * chunk_size + x, key.y * chunk_size + z)
-        grass_multi.set_instance_transform(i, Transform3D(basis, Vector3(x, ground_y + 2.25 * scale, z)))
+        grass_multi.set_instance_transform(i, Transform3D(instance_basis, Vector3(x, ground_y + 2.25 * scale, z)))
         grass_multi.set_instance_color(i, Color(rng.randf_range(0.75, 1.14), rng.randf_range(0.74, 1.12), rng.randf_range(0.68, 1.0)))
     var grass_instance := MultiMeshInstance3D.new()
     grass_instance.name = "GeneratedGrass"
@@ -247,9 +248,9 @@ func _add_ground_cover(chunk: Node3D, key: Vector2i, rng: RandomNumberGenerator)
         var x := rng.randf_range(0.0, chunk_size)
         var z := rng.randf_range(0.0, chunk_size)
         var spread := rng.randf_range(3.0, 7.0)
-        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(spread, rng.randf_range(1.0, 2.2), spread))
+        var instance_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(spread, rng.randf_range(1.0, 2.2), spread))
         var ground_y := _terrain_height(key.x * chunk_size + x, key.y * chunk_size + z)
-        shrub_multi.set_instance_transform(i, Transform3D(basis, Vector3(x, ground_y + 2.0, z)))
+        shrub_multi.set_instance_transform(i, Transform3D(instance_basis, Vector3(x, ground_y + 2.0, z)))
         shrub_multi.set_instance_color(i, Color(rng.randf_range(0.75, 1.2), rng.randf_range(0.78, 1.18), rng.randf_range(0.68, 0.98)))
     var shrubs := MultiMeshInstance3D.new()
     shrubs.name = "GeneratedUnderstory"

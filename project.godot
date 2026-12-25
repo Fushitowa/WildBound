@@ -1,17 +1,20 @@
 ; Engine configuration file.
 ; It's best edited using the editor UI and not directly,
-; since the parameters here are not all obvious.
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
 [application]
 
 config/name="WILDBOUND"
+run/main_scene="res://world/scenes/wildbound_world.tscn"
 config/features=PackedStringArray("4.5", "Mobile")
 config/icon="res://icon.svg"
-run/main_scene="res://world/scenes/wildbound_world.tscn"
 
 [rendering]
 
 renderer/rendering_method="mobile"
-

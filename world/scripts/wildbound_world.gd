@@ -29,9 +29,9 @@ func _create_environment() -> void:
     settings.ambient_light_energy = 0.8
     settings.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     settings.fog_enabled = true
-    settings.fog_light_color = Color(0.48, 0.57, 0.52)
-    settings.fog_light_energy = 0.72
-    settings.fog_density = 0.0011
+    settings.fog_light_color = Color(0.38, 0.47, 0.42)
+    settings.fog_light_energy = 0.52
+    settings.fog_density = 0.00018
     env.environment = settings
     add_child(env)
 
@@ -44,6 +44,16 @@ func _create_environment() -> void:
     add_child(sun)
 
 func _create_terrain() -> void:
+    var ground_collision := StaticBody3D.new()
+    ground_collision.name = "StartingAreaGroundCollision"
+    var ground_shape := CollisionShape3D.new()
+    var ground_box := BoxShape3D.new()
+    ground_box.size = Vector3(2100.0, 6.0, 1900.0)
+    ground_shape.shape = ground_box
+    ground_shape.position.y = -3.0
+    ground_collision.add_child(ground_shape)
+    add_child(ground_collision)
+
     # Low ridges give the forest and facility approaches a little silhouette variation.
     for ridge in [
         [Vector3(-690, 0, -410), Vector3(280, 28, 90), -12.0],
@@ -104,10 +114,10 @@ func _create_abandoned_set_dressing() -> void:
     _rubble(Vector3(640, 0, 440), 18, 38.0)
     _rusted_barrels(Vector3(410, 0, 190), 9)
 
-func _wrecked_vehicle(position: Vector3, color: Color, yaw: float) -> void:
+func _wrecked_vehicle(vehicle_position: Vector3, color: Color, yaw: float) -> void:
     var vehicle := Node3D.new()
     vehicle.name = "AbandonedVehicle"
-    vehicle.position = position
+    vehicle.position = vehicle_position
     vehicle.rotation.y = yaw
     add_child(vehicle)
 
@@ -199,7 +209,7 @@ func _inside_town(x: float, z: float) -> bool:
 func _create_camera() -> void:
     var camera := CameraRig.new()
     camera.name = "TopDownCamera"
-    camera.position = Vector3(0, 560, 430)
+    camera.position = Vector3(0, 400, 300)
     add_child(camera)
     camera.follow_target = get_node("PlayerSurvivor")
 
@@ -207,7 +217,7 @@ func _create_player() -> void:
     var player_script: Script = load("res://world/scripts/player_survivor.gd")
     var player := CharacterBody3D.new()
     player.set_script(player_script)
-    player.position = Vector3(-430.0, 15.0, 220.0)
+    player.position = Vector3(-430.0, 1.0, 220.0)
     add_child(player)
     _create_hud()
 
@@ -336,8 +346,8 @@ func _create_forest_floor() -> void:
         var x := rng.randf_range(-820.0, -350.0)
         var z := rng.randf_range(-555.0, -105.0)
         var height_scale := rng.randf_range(0.55, 1.45)
-        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * height_scale)
-        grass.set_instance_transform(i, Transform3D(basis, Vector3(x, 2.3 * height_scale, z)))
+        var instance_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * height_scale)
+        grass.set_instance_transform(i, Transform3D(instance_basis, Vector3(x, 2.3 * height_scale, z)))
         grass.set_instance_color(i, Color(rng.randf_range(0.68, 1.18), rng.randf_range(0.72, 1.14), rng.randf_range(0.62, 0.96)))
     var grass_instance := MultiMeshInstance3D.new()
     grass_instance.name = "ForestGrass"
@@ -357,17 +367,17 @@ func _create_forest_floor() -> void:
         var x := rng.randf_range(-825.0, -355.0)
         var z := rng.randf_range(-560.0, -105.0)
         var spread := rng.randf_range(3.5, 8.0)
-        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(spread, rng.randf_range(1.2, 2.6), spread))
-        shrubs.set_instance_transform(i, Transform3D(basis, Vector3(x, 3.0, z)))
+        var instance_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(spread, rng.randf_range(1.2, 2.6), spread))
+        shrubs.set_instance_transform(i, Transform3D(instance_basis, Vector3(x, 3.0, z)))
     var shrub_instance := MultiMeshInstance3D.new()
     shrub_instance.name = "ForestUnderstory"
     shrub_instance.multimesh = shrubs
     add_child(shrub_instance)
 
-func _building(label: String, position: Vector3, size: Vector3, color: Color, accessible: bool) -> void:
+func _building(label: String, building_position: Vector3, size: Vector3, color: Color, accessible: bool) -> void:
     var parent := Node3D.new()
     parent.name = label.replace(" ", "")
-    parent.position = position
+    parent.position = building_position
     add_child(parent)
 
     var body := MeshInstance3D.new()
@@ -408,33 +418,33 @@ func _building_details(parent: Node3D, size: Vector3, color: Color) -> void:
     door.material_override = _material(Color(0.12, 0.13, 0.12), 1.0)
     parent.add_child(door)
 
-    var floor := MeshInstance3D.new()
+    var floor_marker := MeshInstance3D.new()
     var floor_mesh := BoxMesh.new()
     floor_mesh.size = Vector3(size.x * 0.82, 0.6, size.z * 0.80)
-    floor.mesh = floor_mesh
-    floor.position.y = 0.5
-    floor.material_override = _material(color.lightened(0.25), 0.95)
-    parent.add_child(floor)
+    floor_marker.mesh = floor_mesh
+    floor_marker.position.y = 0.5
+    floor_marker.material_override = _material(color.lightened(0.25), 0.95)
+    parent.add_child(floor_marker)
 
-func _bridge(position: Vector3, label: String) -> void:
-    var bridge := _box("Bridge", Vector3(56, 5, 94), position + Vector3(0, 2, 0), Color(0.37, 0.35, 0.30))
+func _bridge(bridge_position: Vector3, label: String) -> void:
+    var bridge := _box("Bridge", Vector3(56, 5, 94), bridge_position + Vector3(0, 2, 0), Color(0.37, 0.35, 0.30))
     bridge.rotation_degrees.y = -20.0
 
-func _start_marker(position: Vector3) -> void:
+func _start_marker(marker_position: Vector3) -> void:
     var marker := MeshInstance3D.new()
     var mesh := CylinderMesh.new()
     mesh.top_radius = 13.0
     mesh.bottom_radius = 13.0
     mesh.height = 8.0
     marker.mesh = mesh
-    marker.position = position + Vector3(0, 5, 0)
+    marker.position = marker_position + Vector3(0, 5, 0)
     marker.material_override = _material(Color(0.78, 0.68, 0.32), 0.6)
     add_child(marker)
-    _label("START", position + Vector3(0, 27, -25), 19, Color(1.0, 0.90, 0.55))
+    _label("START", marker_position + Vector3(0, 27, -25), 19, Color(1.0, 0.90, 0.55))
 
-func _tree(position: Vector3, scale: float, pine: bool, dead: bool = false) -> void:
+func _tree(tree_position: Vector3, scale: float, pine: bool, dead: bool = false) -> void:
     var tree := Node3D.new()
-    tree.position = position
+    tree.position = tree_position
     tree.scale = Vector3.ONE * scale
     add_child(tree)
 
@@ -469,13 +479,13 @@ func _tree(position: Vector3, scale: float, pine: bool, dead: bool = false) -> v
         crown.material_override = _material(Color(0.26, 0.37, 0.23) if not dead else Color(0.35, 0.29, 0.22), 1.0)
         tree.add_child(crown)
 
-func _box(label: String, size: Vector3, position: Vector3, color: Color) -> MeshInstance3D:
+func _box(label: String, size: Vector3, box_position: Vector3, color: Color) -> MeshInstance3D:
     var instance := MeshInstance3D.new()
     instance.name = label
     var mesh := BoxMesh.new()
     mesh.size = size
     instance.mesh = mesh
-    instance.position = position
+    instance.position = box_position
     instance.material_override = _material(color, 0.96)
     add_child(instance)
     return instance
@@ -509,7 +519,7 @@ func _ribbon(label: String, points: Array[Vector3], width: float, color: Color) 
     path.material_override = _material(color, 1.0)
     add_child(path)
 
-func _label(text: String, position: Vector3, size: int, color: Color) -> void:
+func _label(text: String, label_position: Vector3, size: int, color: Color) -> void:
     var label := Label3D.new()
     label.text = text
     label.font_size = size
@@ -517,7 +527,7 @@ func _label(text: String, position: Vector3, size: int, color: Color) -> void:
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.no_depth_test = true
     label.modulate = color
-    label.position = position
+    label.position = label_position
     add_child(label)
 
 func _material(color: Color, roughness: float) -> StandardMaterial3D:

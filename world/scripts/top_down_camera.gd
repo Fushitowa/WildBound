@@ -9,12 +9,13 @@ extends Camera3D
 
 var focus_point := Vector3.ZERO
 var follow_target: Node3D
-var distance := 680.0
+var distance := 470.0
 var yaw := 0.0
 
 func _ready() -> void:
     current = true
     add_to_group("world_camera")
+    fov = 52.0
     distance = clampf(distance, min_distance, max_distance)
     if follow_target != null:
         focus_point = follow_target.global_position
