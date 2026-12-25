@@ -13,6 +13,7 @@ func _ready() -> void:
     _create_roads_and_river()
     _create_landmarks()
     _create_vegetation()
+    _create_player()
     _create_camera()
 
 func _create_environment() -> void:
@@ -38,6 +39,15 @@ func _create_environment() -> void:
 func _create_terrain() -> void:
     var ground := _box("BaseTerrain", Vector3(1700.0, 12.0, 1500.0), Vector3(0.0, -6.0, 0.0), Color(0.20, 0.29, 0.19))
     ground.name = "BaseTerrain"
+    var ground_body := StaticBody3D.new()
+    ground_body.name = "GroundCollision"
+    var ground_shape := CollisionShape3D.new()
+    var ground_box := BoxShape3D.new()
+    ground_box.size = Vector3(1700.0, 12.0, 1500.0)
+    ground_shape.shape = ground_box
+    ground_shape.position = Vector3(0.0, -6.0, 0.0)
+    ground_body.add_child(ground_shape)
+    add_child(ground_body)
 
     # Low ridges give the forest and facility approaches a little silhouette variation.
     for ridge in [
@@ -116,6 +126,29 @@ func _create_camera() -> void:
     camera.name = "TopDownCamera"
     camera.position = Vector3(0, 900, 700)
     add_child(camera)
+    camera.follow_target = get_node("PlayerSurvivor")
+
+func _create_player() -> void:
+    var player_script: Script = load("res://world/player_survivor.gd")
+    var player := CharacterBody3D.new()
+    player.set_script(player_script)
+    player.position = Vector3(-430.0, 14.0, 220.0)
+    add_child(player)
+    _create_hud()
+
+func _create_hud() -> void:
+    var layer := CanvasLayer.new()
+    layer.name = "TestControlsHUD"
+    var label := Label.new()
+    label.text = "WILDBOUND  /  SURVIVOR TEST\nWASD move   Shift sprint   Q / E rotate   Mouse wheel zoom"
+    label.position = Vector2(22.0, 18.0)
+    label.add_theme_font_size_override("font_size", 18)
+    label.add_theme_color_override("font_color", Color(0.91, 0.91, 0.82))
+    label.add_theme_color_override("font_shadow_color", Color(0.05, 0.06, 0.05, 0.9))
+    label.add_theme_constant_override("shadow_offset_x", 2)
+    label.add_theme_constant_override("shadow_offset_y", 2)
+    layer.add_child(label)
+    add_child(layer)
 
 func _building(label: String, position: Vector3, size: Vector3, color: Color, accessible: bool) -> void:
     var parent := Node3D.new()
@@ -141,6 +174,15 @@ func _building(label: String, position: Vector3, size: Vector3, color: Color, ac
 
     if accessible:
         _building_details(parent, size, color)
+    var building_body := StaticBody3D.new()
+    building_body.name = "BuildingCollision"
+    var building_shape := CollisionShape3D.new()
+    var building_box := BoxShape3D.new()
+    building_box.size = size
+    building_shape.shape = building_box
+    building_shape.position.y = size.y * 0.5
+    building_body.add_child(building_shape)
+    parent.add_child(building_body)
     _label(label, position + Vector3(0, size.y + 16.0, size.z * 0.65), 17, Color(0.93, 0.91, 0.79))
 
 func _building_details(parent: Node3D, size: Vector3, color: Color) -> void:

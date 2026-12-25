@@ -5,32 +5,30 @@ extends Camera3D
 @export var min_distance: float = 500.0
 @export var max_distance: float = 1600.0
 @export_range(35.0, 75.0) var top_down_angle: float = 53.0
+@export var follow_smoothing: float = 6.0
 
 var focus_point := Vector3.ZERO
+var follow_target: Node3D
 var distance := 1050.0
 var yaw := 0.0
 
 func _ready() -> void:
     current = true
+    add_to_group("world_camera")
     distance = clampf(distance, min_distance, max_distance)
+    if follow_target != null:
+        focus_point = follow_target.global_position
     _update_transform()
 
 func _process(delta: float) -> void:
-    var input := Vector2.ZERO
-    input.x = float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
-    input.y = float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
-    if input.length_squared() > 1.0:
-        input = input.normalized()
-
-    var forward := Vector3(sin(yaw), 0.0, cos(yaw))
-    var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-    focus_point += (right * input.x + forward * input.y) * move_speed * delta
+    if follow_target != null:
+        var target_point := follow_target.global_position + Vector3(0.0, 6.0, 0.0)
+        focus_point = focus_point.lerp(target_point, 1.0 - exp(-follow_smoothing * delta))
 
     if Input.is_key_pressed(KEY_Q):
         yaw -= delta * 0.65
     if Input.is_key_pressed(KEY_E):
         yaw += delta * 0.65
-
     _update_transform()
 
 func _unhandled_input(event: InputEvent) -> void:
