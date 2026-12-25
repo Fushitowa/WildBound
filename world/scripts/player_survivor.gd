@@ -3,11 +3,12 @@ extends CharacterBody3D
 signal died
 signal respawned_from_death
 
-@export_range(1.0, 20.0, 0.1) var walk_speed: float = 8.0
-@export_range(2.0, 24.0, 0.1) var sprint_speed: float = 15.0
+@export_range(1.0, 20.0, 0.1) var walk_speed: float = 10.0
+@export_range(2.0, 24.0, 0.1) var sprint_speed: float = 19.0
 @export_range(10.0, 80.0, 1.0) var acceleration: float = 48.0
 @export var turn_speed: float = 9.0
 @export_range(3.0, 16.0, 0.1) var jump_velocity: float = 9.0
+@export_range(1.0, 2.5, 0.05) var descent_gravity_multiplier: float = 1.6
 @export_range(0.0, 0.3, 0.01) var coyote_time: float = 0.12
 @export_range(0.0, 0.3, 0.01) var jump_buffer_time: float = 0.12
 @export var respawn_position := Vector3(-1075.0, 0.05, 550.0)
@@ -92,7 +93,10 @@ func _physics_process(delta: float) -> void:
         grounded_before_move = false
 
     if not grounded_before_move or velocity.y > 0.0:
-        velocity.y -= gravity * delta
+        var applied_gravity := gravity
+        if velocity.y < 0.0:
+            applied_gravity *= descent_gravity_multiplier
+        velocity.y -= applied_gravity * delta
     elif velocity.y < 0.0:
         velocity.y = 0.0
 
@@ -207,8 +211,9 @@ func _build_survivor_visual() -> void:
 
         var leg_attachment := _create_bone_attachment(side_name + "LegAttachment", side_name + "UpperLeg")
         _capsule("TrouserLeg", 1.25, 8.0, Vector3(0.0, -3.25, 0.0), trousers, Vector3.ZERO, leg_attachment)
-        _box("Boot", Vector3(2.4, 1.8, 4.1), Vector3(0.0, -6.4, -0.65), boots, leg_attachment)
-        _box("BootSole", Vector3(2.5, 0.65, 4.25), Vector3(0.0, -7.25, -0.65), cloth_dark, leg_attachment)
+        var foot_attachment := _create_bone_attachment(side_name + "FootAttachment", side_name + "Foot")
+        _box("Boot", Vector3(2.4, 1.8, 4.1), Vector3(0.0, 0.3, 0.0), boots, foot_attachment)
+        _box("BootSole", Vector3(2.5, 0.65, 4.25), Vector3(0.0, -0.5, 0.0), cloth_dark, foot_attachment)
 
     _box("Backpack", Vector3(4.9, 6.9, 3.0), Vector3(0.0, 10.5, 2.85), pack)
     _box("PackTopFlap", Vector3(5.1, 1.3, 3.2), Vector3(0.0, 14.5, 2.85), pack.lightened(0.1))
@@ -238,6 +243,11 @@ func _build_humanoid_skeleton() -> void:
         var upper_leg := _add_bone(side_name + "UpperLeg", pelvis, Vector3(side * 1.25, 0.0, 0.12))
         var lower_leg := _add_bone(side_name + "LowerLeg", upper_leg, Vector3(0.0, -3.25, 0.0))
         _add_bone(side_name + "Foot", lower_leg, Vector3(0.0, -3.25, -0.65))
+
+    # Bone rests are authored above. Explicitly apply them before BoneAttachment3D
+    # children update so the limb meshes start at their intended human joints.
+    skeleton.reset_bone_poses()
+    skeleton.force_update_all_bone_transforms()
 
 func _add_bone(bone_name: String, parent_index: int, local_position: Vector3) -> int:
     var bone_index := skeleton.add_bone(bone_name)
@@ -326,6 +336,9 @@ func _animate_limbs(delta: float, grounded: bool, horizontal_speed: float, sprin
     _blend_bone_rotation("RightUpperArm", right_arm_target, blend)
     _blend_bone_rotation("LeftUpperLeg", left_leg_target, blend)
     _blend_bone_rotation("RightUpperLeg", right_leg_target, blend)
+    # Keep the boot soles level while the upper legs swing, preventing toe clipping.
+    _blend_bone_rotation("LeftFoot", -left_leg_target, blend)
+    _blend_bone_rotation("RightFoot", -right_leg_target, blend)
     var breathing := sin(_idle_phase * 1.3) * 0.012 if animation_state == &"idle" else 0.0
     _blend_bone_rotation("Chest", breathing, blend)
 

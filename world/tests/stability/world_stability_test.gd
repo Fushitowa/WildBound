@@ -53,8 +53,12 @@ func _run_checks() -> void:
 	_expect(character_meshes.size() >= 20, "Survivor has a complete modular 3D mesh")
 	var skeleton := player.get_node_or_null("SurvivorVisual/SurvivorSkeleton") as Skeleton3D
 	_expect(skeleton != null and skeleton.get_bone_count() >= 18, "Survivor has a humanoid Skeleton3D hierarchy")
+	if skeleton != null:
+		var pelvis_bone := skeleton.find_bone("Pelvis")
+		_expect(pelvis_bone >= 0 and skeleton.get_bone_global_pose(pelvis_bone).origin.y > 6.0, "Skeleton rest pose is applied before limb visuals attach")
 	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftArmAttachment") is BoneAttachment3D, "Animated arm geometry is attached to the rig")
 	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/RightLegAttachment") is BoneAttachment3D, "Animated leg geometry is attached to the rig")
+	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftFootAttachment") is BoneAttachment3D, "Boots attach to articulated feet independently of collision")
 	_expect(player.scale.is_equal_approx(Vector3.ONE * 0.8), "Survivor uses a readable world scale")
 	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Player starts at its configured spawn position")
 	_expect(camera.get("follow_target") == player, "Camera targets the active player")
@@ -65,6 +69,9 @@ func _run_checks() -> void:
 	for frame in range(10):
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "Player settles onto the starting ground")
+	_expect(_lowest_visual_world_y(visual_root) >= 0.0, "Survivor boots remain above the ground instead of clipping through it")
+	_expect(is_equal_approx(float(player.get("walk_speed")), 10.0), "Walking speed remains tuned to 10.0")
+	_expect(is_equal_approx(float(player.get("sprint_speed")), 19.0), "Sprint speed remains tuned to 19.0")
 	var survival: Node = player.get_node("SurvivalComponent")
 	for frame in range(12):
 		await get_tree().physics_frame
@@ -77,7 +84,8 @@ func _run_checks() -> void:
 	var walked_distance := Vector2(player.global_position.x - walk_start.x, player.global_position.z - walk_start.z).length()
 	var walked_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_expect(walked_distance > 1.0, "Input Map forward action moves the survivor")
-	_expect(walked_speed >= 7.4 and walked_speed <= 8.6, "Walking reaches its tuned speed")
+	_expect(walked_speed >= 9.4 and walked_speed <= 10.6, "Walking reaches its tuned speed")
+	_expect(_lowest_visual_world_y(visual_root) >= 0.0, "Walking gait keeps the boot soles clear of the floor")
 	_expect(player.get("animation_state") == &"walking", "Walking selects its procedural animation state")
 	var left_leg_bone := skeleton.find_bone("LeftUpperLeg") if skeleton != null else -1
 	_expect(left_leg_bone >= 0 and not skeleton.get_bone_pose_rotation(left_leg_bone).is_equal_approx(Quaternion.IDENTITY), "Walking drives the humanoid leg bone pose")
@@ -102,11 +110,12 @@ func _run_checks() -> void:
 
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
-	for frame in range(20):
+	for frame in range(30):
 		await get_tree().physics_frame
 	var sprint_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var stamina_after_sprint := float(survival.get("stamina"))
-	_expect(sprint_speed > walked_speed + 2.0, "Holding sprint raises movement speed")
+	_expect(sprint_speed >= 18.0 and sprint_speed <= 19.6, "Sprint reaches its tuned speed")
+	_expect(_lowest_visual_world_y(visual_root) >= 0.0, "Sprint gait keeps the boot soles clear of the floor")
 	_expect(stamina_after_sprint < 100.0, "Movement sprint consumes survival stamina")
 	_expect(player.get("animation_state") == &"sprinting", "Sprinting selects its procedural animation state")
 	Input.action_release("sprint")
@@ -144,13 +153,20 @@ func _run_checks() -> void:
 	_expect(player.velocity.y < falling_velocity_before_repress and player.velocity.y < vertical_before_air_press, "Airborne jump press cannot reset vertical velocity")
 	var landed := false
 	var observed_falling := false
+	var fall_started := false
+	var falling_frames := 0
 	for frame in range(120):
 		await get_tree().physics_frame
-		observed_falling = observed_falling or player.get("animation_state") == &"jump_falling"
+		if player.get("animation_state") == &"jump_falling":
+			observed_falling = true
+			fall_started = true
+		if fall_started:
+			falling_frames += 1
 		if player.is_on_floor():
 			landed = true
 			break
 	_expect(observed_falling, "Downward motion selects the jump-falling state")
+	_expect(falling_frames > 0 and falling_frames <= 50, "Descent uses faster gravity and reaches landing promptly")
 	_expect(landed, "Jump lands back on the starting ground")
 	_expect(player.get("animation_state") == &"landing", "Ground contact selects the landing recovery state")
 
@@ -232,6 +248,20 @@ func _expect(condition: bool, description: String) -> void:
 	else:
 		failures += 1
 		push_error("FAIL " + description)
+
+func _lowest_visual_world_y(visual_root: Node3D) -> float:
+	var lowest := INF
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		var bounds := mesh_node.get_aabb()
+		for corner_index in range(8):
+			var corner := Vector3(
+				bounds.position.x + (bounds.size.x if corner_index & 1 else 0.0),
+				bounds.position.y + (bounds.size.y if corner_index & 2 else 0.0),
+				bounds.position.z + (bounds.size.z if corner_index & 4 else 0.0)
+			)
+			lowest = minf(lowest, mesh_node.to_global(corner).y)
+	return lowest
 
 func _finish(world: Node = null) -> void:
 	if is_instance_valid(world):
