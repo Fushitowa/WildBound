@@ -1,7 +1,11 @@
 # WILDBOUND world files
 
 - `scenes/` contains the playable world scene.
-- `scripts/` contains the seven-region world builder, survivor controller, top-down camera, and seeded wilderness chunk streamer.
+- `scripts/` contains the seven-region world builder, survivor controller, top-down camera, seeded wilderness chunk streamer, and survival component.
+- `scripts/survival/survival_component.gd` owns health, hunger, thirst, stamina, configurable tuning values, and death state. The world HUD listens to its signals.
+- `tests/survival/survival_smoke_test.tscn` runs a headless regression check for stat limits, damage/healing, starvation/dehydration, stamina, and death reset.
 - `docs/PROCEDURAL_WORLD.md` explains chunk generation and the remaining world systems.
 
-The playable map starts on a road at the edge of an abandoned town. The authored town, forest, rural, industrial, research, military, and exclusion-zone regions are enlarged 2.5 times. Seeded wilderness streams beyond the authored map. Move with WASD or arrow keys, sprint with Shift, rotate with Q/E, zoom with the mouse wheel, and respawn with R.
+The playable map starts on a road at the edge of an abandoned town. The authored town, forest, rural, industrial, research, military, and exclusion-zone regions are enlarged 2.5 times. Seeded wilderness streams beyond the authored map. Move with WASD or arrow keys, sprint with Shift, rotate with Q/E, zoom with the mouse wheel, and respawn with R. Health, hunger, and thirst are shown in the live HUD; hunger and thirst drain over time, zero needs damage health, and sprinting consumes regenerating stamina. Death opens a respawn interface. Pressing R while alive or falling below the world retains the existing ordinary respawn behavior; death respawn restores all four stats.
+
+Run the focused survival check from a terminal with `godot --headless --path . res://world/tests/survival/survival_smoke_test.tscn`.

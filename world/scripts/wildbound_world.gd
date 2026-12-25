@@ -1,9 +1,13 @@
 extends Node3D
 
 const CameraRig = preload("res://world/scripts/top_down_camera.gd")
+const SURVIVAL_SCRIPT = preload("res://world/scripts/survival/survival_component.gd")
 
 var rng := RandomNumberGenerator.new()
 var materials: Dictionary = {}
+var survival_component: Node
+var stat_widgets: Dictionary = {}
+var death_overlay: ColorRect
 
 func _ready() -> void:
 	scale = Vector3.ONE * 2.5
@@ -228,8 +232,16 @@ func _create_player() -> void:
 	player.scale = Vector3.ONE * 0.085
 	player.position = Vector3(-1075.0, 1.0, 550.0)
 	player.set("respawn_position", player.position)
-	add_child(player)
+	survival_component = Node.new()
+	survival_component.name = "SurvivalComponent"
+	survival_component.set_script(SURVIVAL_SCRIPT)
+	player.add_child(survival_component)
 	_create_hud()
+	survival_component.connect("stat_changed", _on_stat_changed)
+	survival_component.connect("critical_state_changed", _on_critical_state_changed)
+	player.connect("died", _on_player_died)
+	player.connect("respawned_from_death", _on_player_respawned)
+	add_child(player)
 
 func _create_procedural_extension() -> void:
 	var generator_script: Script = load("res://world/scripts/procedural_world.gd")
@@ -244,7 +256,7 @@ func _create_procedural_extension() -> void:
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "TestControlsHUD"
-	var meters := _hud_panel(Vector2(18, -190), Vector2(278, -20), Vector2(260, 170))
+	var meters := _hud_panel(Vector2(18, -205), Vector2(360, -20), Vector2(342, 185))
 	var meter_box := VBoxContainer.new()
 	meter_box.add_theme_constant_override("separation", 7)
 	meters.add_child(meter_box)
@@ -253,10 +265,10 @@ func _create_hud() -> void:
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(0.80, 0.82, 0.68))
 	meter_box.add_child(title)
-	_add_meter(meter_box, "HEALTH", 0.82, Color(0.73, 0.28, 0.22))
-	_add_meter(meter_box, "STAMINA", 0.68, Color(0.74, 0.72, 0.39))
-	_add_meter(meter_box, "HUNGER", 0.54, Color(0.66, 0.61, 0.37))
-	_add_meter(meter_box, "THIRST", 0.73, Color(0.38, 0.63, 0.68))
+	_add_meter(meter_box, &"health", "HEALTH", Color(0.73, 0.28, 0.22))
+	_add_meter(meter_box, &"stamina", "STAMINA", Color(0.74, 0.72, 0.39))
+	_add_meter(meter_box, &"hunger", "HUNGER", Color(0.66, 0.61, 0.37))
+	_add_meter(meter_box, &"thirst", "THIRST", Color(0.38, 0.63, 0.68))
 
 	var hotbar := _hud_panel(Vector2(-220, -86), Vector2(220, -18), Vector2(0, 0.5))
 	hotbar.anchor_left = 0.5
@@ -292,7 +304,13 @@ func _create_hud() -> void:
 	controls.add_theme_font_size_override("font_size", 12)
 	controls.add_theme_color_override("font_color", Color(0.82, 0.83, 0.76))
 	layer.add_child(controls)
+	death_overlay = _create_death_overlay()
+	layer.add_child(death_overlay)
 	add_child(layer)
+	for stat_name in [&"health", &"stamina", &"hunger", &"thirst"]:
+		_on_stat_changed(stat_name, float(survival_component.call("get_value", stat_name)), float(survival_component.call("get_maximum", stat_name)))
+	if bool(survival_component.get("is_dead")):
+		_on_player_died()
 
 func _hud_panel(offset: Vector2, bottom_right: Vector2, size: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -318,25 +336,105 @@ func _hud_style(background: Color, border: Color) -> StyleBoxFlat:
 	style.content_margin_bottom = 8
 	return style
 
-func _add_meter(parent: VBoxContainer, title: String, value: float, color: Color) -> void:
+func _add_meter(parent: VBoxContainer, stat_name: StringName, title: String, color: Color) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var label := Label.new()
 	label.text = title
-	label.custom_minimum_size.x = 62
+	label.custom_minimum_size.x = 66
 	label.add_theme_font_size_override("font_size", 11)
 	label.add_theme_color_override("font_color", Color(0.75, 0.76, 0.70))
 	row.add_child(label)
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(150, 13)
+	bar.custom_minimum_size = Vector2(175, 13)
 	bar.min_value = 0.0
-	bar.max_value = 1.0
-	bar.value = value
+	bar.max_value = 100.0
 	bar.show_percentage = false
 	bar.add_theme_stylebox_override("background", _hud_style(Color(0.15, 0.16, 0.14), Color(0.25, 0.26, 0.23)))
 	bar.add_theme_stylebox_override("fill", _hud_style(color, color.lightened(0.15)))
 	row.add_child(bar)
+	var value_label := Label.new()
+	value_label.custom_minimum_size.x = 52
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value_label.add_theme_font_size_override("font_size", 10)
+	value_label.add_theme_color_override("font_color", Color(0.86, 0.86, 0.79))
+	row.add_child(value_label)
 	parent.add_child(row)
+	stat_widgets[stat_name] = {"bar": bar, "value_label": value_label, "color": color}
+
+func _on_stat_changed(stat_name: StringName, current: float, maximum: float) -> void:
+	if not stat_widgets.has(stat_name):
+		return
+	var widget: Dictionary = stat_widgets[stat_name]
+	var bar: ProgressBar = widget["bar"]
+	var value_label: Label = widget["value_label"]
+	var fraction := 0.0 if maximum <= 0.0 else clampf(current / maximum, 0.0, 1.0)
+	bar.value = fraction * 100.0
+	value_label.text = "%d / %d" % [roundi(current), roundi(maximum)]
+	_update_stat_style(stat_name, fraction <= 0.2)
+
+func _on_critical_state_changed(stat_name: StringName, is_critical: bool) -> void:
+	_update_stat_style(stat_name, is_critical)
+
+func _update_stat_style(stat_name: StringName, is_critical: bool) -> void:
+	if not stat_widgets.has(stat_name):
+		return
+	var widget: Dictionary = stat_widgets[stat_name]
+	var bar: ProgressBar = widget["bar"]
+	var value_label: Label = widget["value_label"]
+	var base_color: Color = widget["color"]
+	var fill_color := Color(0.86, 0.22, 0.15) if is_critical else base_color
+	bar.add_theme_stylebox_override("fill", _hud_style(fill_color, fill_color.lightened(0.18)))
+	value_label.add_theme_color_override("font_color", fill_color.lightened(0.25) if is_critical else Color(0.86, 0.86, 0.79))
+
+func _create_death_overlay() -> ColorRect:
+	var overlay := ColorRect.new()
+	overlay.name = "DeathOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.015, 0.02, 0.018, 0.82)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.visible = false
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(340.0, 160.0)
+	panel.add_theme_stylebox_override("panel", _hud_style(Color(0.07, 0.08, 0.07, 0.98), Color(0.48, 0.31, 0.23)))
+	center.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 14)
+	panel.add_child(content)
+	var title := Label.new()
+	title.text = "SURVIVOR LOST"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(0.84, 0.38, 0.28))
+	content.add_child(title)
+	var message := Label.new()
+	message.text = "The wasteland claimed another life."
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.add_theme_color_override("font_color", Color(0.82, 0.82, 0.75))
+	content.add_child(message)
+	var button := Button.new()
+	button.text = "RESPAWN AT COUNTY ROAD"
+	button.pressed.connect(_on_respawn_pressed)
+	content.add_child(button)
+	return overlay
+
+func _on_player_died() -> void:
+	if is_instance_valid(death_overlay):
+		death_overlay.visible = true
+
+func _on_respawn_pressed() -> void:
+	var player := get_node_or_null("PlayerSurvivor")
+	if player != null:
+		player.call("respawn_after_death")
+	if is_instance_valid(death_overlay):
+		death_overlay.visible = false
+
+func _on_player_respawned() -> void:
+	if is_instance_valid(death_overlay):
+		death_overlay.visible = false
 
 func _create_forest_floor() -> void:
 	var blade := CylinderMesh.new()

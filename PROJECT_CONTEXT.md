@@ -27,7 +27,7 @@ The startup scene is `world/scenes/wildbound_world.tscn`. Its script builds a pr
 
 The authored map contains connected road ribbons, a river and crossings, simple buildings, limited building collision, wrecked vehicles, rubble, barrels, trees, grass, fog, and a late-afternoon directional light. The authored map is scaled up by 2.5 in the world builder. This is a large blockout, not a measured real-world map.
 
-A male survivor test character is generated from primitive meshes. It has a capsule collider, gravity, movement, turning, sprinting, and an R-key respawn. The camera follows the player and supports Q/E rotation and mouse-wheel zoom. The HUD includes static survival bars and hotbar slots; these are visual mockups and are not connected to survival or inventory gameplay.
+A male survivor test character is generated from primitive meshes. It has a capsule collider, gravity, movement, turning, sprinting, and an R-key respawn. The camera follows the player and supports Q/E rotation and mouse-wheel zoom. A dedicated survival component owns health, hunger, thirst, stamina, configurable drain/damage/regen rates, and death state. The HUD's four survival bars update from component signals and show current values; the hotbar remains a visual mockup without inventory gameplay.
 
 Seeded wilderness chunks stream around the player. Chunk coordinates determine their seed, nearby chunks are generated, and distant chunks are freed. Foliage uses MultiMesh. The chunks currently use flat terrain and simple collision. Procedural chunks do not add roads, settlements, buildings, enemies, loot, or persistent world changes.
 
@@ -47,8 +47,10 @@ world/
   README.md                         Short map and controls summary
   scenes/wildbound_world.tscn       Main playable scene
   scripts/
-    wildbound_world.gd              Creates the authored seven-region blockout
+    wildbound_world.gd              Creates the authored blockout and connects survival HUD/death UI
     player_survivor.gd              Survivor movement, primitive visuals, collision, respawn
+    survival/
+      survival_component.gd         Health, hunger, thirst, stamina, and death state
     top_down_camera.gd              Follow, zoom, and rotation camera
     procedural_world.gd             Deterministic streamed wilderness chunks and foliage
   docs/PROCEDURAL_WORLD.md          Chunk behavior and limitations
@@ -60,14 +62,16 @@ Unreal/Wildbound/                   Separate earlier UE5 architecture scaffold, 
 - The project is early-stage and primarily procedural blockout code. It has no production character, environment, animation, sound, or UI assets.
 - The 2.5 world scale and `top_level` player/camera/chunk nodes are deliberate parts of the current setup. Inspect coordinate spaces before changing or removing them.
 - Authored road ribbons and environmental props are visual meshes. Not every road, vehicle, prop, or river section has gameplay collision.
-- Most building interiors are visual blockouts. The survival HUD and hotbar do not represent live gameplay state.
+- Most building interiors are visual blockouts. The hotbar does not represent live inventory gameplay; the four survival bars are connected to live values.
 - The streaming terrain is flat. It should not be described as a finished terrain or a complete open world.
-- No enemy AI, combat, inventory, crafting, base building, weather simulation, day/night cycle, save/load, map discovery, or real survival-stat simulation is implemented.
+- No enemy AI, combat, inventory, crafting, base building, weather simulation, day/night cycle, save/load, or map discovery is implemented. Survival rates are currently tuned through exported component fields; there are no consumable food/water items or persistent saves yet.
 - The intended long-term game is not restricted to the Philippines. A Philippines map experiment was later reverted in favor of the earlier seven-region survival map.
 
 ## Validation history
 
 The project has been launched with Godot 4.5.1 in editor/headless mode. A real GDScript launch blocker was found in `procedural_world.gd`: mixed tabs and spaces. The file indentation was normalized, and the project was subsequently started in Godot's `WILDBOUND (DEBUG)` window with the restored map visible. Continue to validate changes by opening/running the actual project; headless startup alone does not verify movement, camera feel, visuals, or collision.
+
+The Phase 1 survival smoke scene passes checks for initial values, clamping, damage, healing, need drain, starvation/dehydration damage, stamina consumption/regeneration/exhaustion, and the death signal/reset. Godot 4.5.1 headless startup of the main scene exits with code 0 and no script parse errors, but emits renderer/object teardown warnings when `--quit-after` closes the still-running world. The graphical death UI, input feel, and camera/movement behavior have not been manually exercised as part of this survival change.
 
 ## Suggested next development steps
 

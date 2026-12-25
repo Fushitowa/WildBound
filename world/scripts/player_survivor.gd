@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+signal died
+signal respawned_from_death
+
 @export var walk_speed: float = 4.2
 @export var sprint_speed: float = 7.0
 @export var acceleration: float = 720.0
@@ -7,19 +10,29 @@ extends CharacterBody3D
 @export var respawn_position := Vector3(-430.0, 1.0, 220.0)
 
 var camera_rig: Camera3D
+var survival: Node
 var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 var visual_root: Node3D
+var is_dead: bool = false
 
 func _ready() -> void:
     name = "PlayerSurvivor"
     add_to_group("player")
     camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
+    survival = get_node_or_null("SurvivalComponent")
+    if survival != null:
+        survival.connect("died", _on_survival_died)
+        if bool(survival.get("is_dead")):
+            _on_survival_died()
     _build_survivor_visual()
     _build_collision()
 
 func _physics_process(delta: float) -> void:
+    if is_dead:
+        velocity = Vector3.ZERO
+        return
     if global_position.y < -80.0:
-        _respawn()
+        _respawn(false)
         return
     if camera_rig == null:
         camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
@@ -39,7 +52,11 @@ func _physics_process(delta: float) -> void:
     if direction.length_squared() > 1.0:
         direction = direction.normalized()
 
-    var speed := sprint_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
+    var sprint_requested := Input.is_key_pressed(KEY_SHIFT) and direction.length_squared() > 0.02
+    var sprinting := sprint_requested
+    if survival != null:
+        sprinting = bool(survival.call("update_stamina", delta, sprint_requested))
+    var speed := sprint_speed if sprinting else walk_speed
     var target_velocity := direction * speed
     velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
     velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
@@ -56,13 +73,28 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
-        _respawn()
+        _respawn(is_dead)
 
-func _respawn() -> void:
+func respawn_after_death() -> void:
+    if is_dead:
+        _respawn(true)
+
+func _respawn(restore_stats: bool) -> void:
+    is_dead = false
     global_position = respawn_position
     velocity = Vector3.ZERO
     if camera_rig != null:
         camera_rig.set("focus_point", global_position)
+    if restore_stats and survival != null:
+        survival.call("reset_for_respawn")
+        respawned_from_death.emit()
+
+func _on_survival_died() -> void:
+    if is_dead:
+        return
+    is_dead = true
+    velocity = Vector3.ZERO
+    died.emit()
 
 func _build_collision() -> void:
     safe_margin = 0.08
