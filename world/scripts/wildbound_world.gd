@@ -4,7 +4,7 @@ const CameraRig = preload("res://world/scripts/top_down_camera.gd")
 const SURVIVOR = preload("res://world/scripts/player_survivor.gd")
 const MAP_PATH := "res://world/data/philippines_country.json"
 const MAP_ORIGIN := Vector2(122.5, 12.0)
-const MAP_SCALE := 86.0
+const MAP_SCALE := 111000.0
 
 var rng := RandomNumberGenerator.new()
 var materials: Dictionary = {}
@@ -46,7 +46,7 @@ func _create_ocean() -> void:
 	var ocean := MeshInstance3D.new()
 	ocean.name = "PhilippineSea"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(12000.0, 14500.0)
+	plane.size = Vector2(1800000.0, 1500000.0)
 	ocean.mesh = plane
 	ocean.position = Vector3(0.0, -4.0, 0.0)
 	ocean.material_override = _material(Color(0.035, 0.16, 0.20), 0.58)
@@ -216,6 +216,14 @@ func _create_ruined_city(city_name: String, city_position: Vector2, is_capital: 
 		ruin.position = Vector3(cos(angle) * distance, building.size.y * 0.5, sin(angle) * distance)
 		ruin.rotation.y = rng.randf_range(0.0, TAU)
 		ruin.material_override = _material(Color(0.31, 0.30, 0.25), 0.98)
+		var obstacle := StaticBody3D.new()
+		var obstacle_shape := CollisionShape3D.new()
+		var obstacle_box := BoxShape3D.new()
+		obstacle_box.size = building.size
+		obstacle_shape.shape = obstacle_box
+		obstacle_shape.position.y = building.size.y * 0.5
+		obstacle.add_child(obstacle_shape)
+		ruin.add_child(obstacle)
 		city.add_child(ruin)
 
 	var beacon := MeshInstance3D.new()
@@ -234,16 +242,17 @@ func _create_player() -> void:
 	var manila := _coordinates_to_world([[120.9842, 14.5995]])[0]
 	player.position = Vector3(manila.x, 1.0, manila.y)
 	player.set("respawn_position", player.position)
-	player.scale = Vector3.ONE * 0.85
+	player.scale = Vector3.ONE * 0.085
 	add_child(player)
 
 func _create_camera() -> void:
 	var camera := CameraRig.new()
 	camera.name = "TopDownCamera"
-	camera.min_distance = 450.0
-	camera.max_distance = 2400.0
-	camera.distance = 1750.0
-	camera.top_down_angle = 76.0
+	camera.min_distance = 12.0
+	camera.max_distance = 180000.0
+	camera.distance = 72.0
+	camera.zoom_speed = 8.0
+	camera.top_down_angle = 68.0
 	camera.move_speed = 680.0
 	camera.follow_target = get_node("PlayerSurvivor")
 	add_child(camera)
@@ -251,13 +260,13 @@ func _create_camera() -> void:
 func _create_map_hud() -> void:
 	var layer := CanvasLayer.new()
 	var title := Label.new()
-	title.text = "WILDBOUND  /  THE PHILIPPINES  /  AFTER THE FALL"
+	title.text = "WILDBOUND  /  THE PHILIPPINES  /  AFTER THE FALL  /  COUNTRY SCALE"
 	title.position = Vector2(22.0, 18.0)
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.86, 0.86, 0.74))
 	layer.add_child(title)
 	var controls := Label.new()
-	controls.text = "WASD / ARROWS MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
+	controls.text = "WASD / ARROWS MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  M COUNTRY VIEW  ·  R RESPAWN"
 	controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	controls.offset_left = -600.0
 	controls.offset_top = 18.0
