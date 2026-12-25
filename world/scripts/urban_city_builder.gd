@@ -29,6 +29,9 @@ func _build_roads() -> void:
 		_road(Vector3(-250.0, 0.0, z), Vector3(700.0, 0.0, z), 16.0, z == 55.0)
 	for x in [-470.0, -340.0, -205.0, -70.0, 65.0, 200.0]:
 		_road(Vector3(x, 0.0, -120.0), Vector3(x, 0.0, 500.0), 14.0, x == -70.0)
+	# Tie the northern city avenue into the existing county road / research route.
+	var research_connector := _road(Vector3(-122.0, 0.0, -120.0), Vector3(-70.0, 0.0, -120.0), 14.0, true)
+	research_connector.name = "CountyToResearchConnector"
 	# A wider bypass curves around the city toward the established industrial and exclusion regions.
 	_road(Vector3(65.0, 0.0, 430.0), Vector3(250.0, 0.0, 470.0), 20.0, true)
 	_road(Vector3(200.0, 0.0, 470.0), Vector3(410.0, 0.0, 390.0), 20.0, true)
@@ -37,7 +40,7 @@ func _build_roads() -> void:
 	for center in [Vector3(-205.0, 0.0, 55.0), Vector3(-70.0, 0.0, 180.0), Vector3(65.0, 0.0, 305.0)]:
 		_box("DamagedCrosswalk", Vector3(14.0, 0.12, 28.0), center + Vector3(0.0, 0.46, 0.0), Color(0.59, 0.57, 0.48))
 
-func _road(start: Vector3, finish: Vector3, width: float, arterial: bool) -> void:
+func _road(start: Vector3, finish: Vector3, width: float, arterial: bool) -> MeshInstance3D:
 	var road := MeshInstance3D.new()
 	road.name = "CityArterial" if arterial else "CityStreet"
 	var direction := finish - start
@@ -67,6 +70,7 @@ func _road(start: Vector3, finish: Vector3, width: float, arterial: bool) -> voi
 		centerline.rotation.y = road.rotation.y
 		centerline.material_override = _material(Color(0.61, 0.51, 0.28), 1.0)
 		add_child(centerline)
+	return road
 
 func _build_downtown() -> void:
 	var towers: Array[Dictionary] = [
@@ -143,6 +147,33 @@ func _build_public_infrastructure() -> void:
 	_add_sign(Vector3(-520, 26, 53), Vector3(35, 6, 1.2), Color(0.50,0.22,0.16), "FIRE / RESCUE")
 	_add_water_tower(Vector3(244,0,345))
 	_add_communications_mast(Vector3(-530,0,420))
+	_build_civic_green()
+
+func _build_civic_green() -> void:
+	# Preserve a legible open block between the residential streets and industrial bypass.
+	var park := MeshInstance3D.new()
+	park.name = "CivicGreenSpace"
+	var ground := BoxMesh.new()
+	ground.size = Vector3(76.0, 0.35, 70.0)
+	park.mesh = ground
+	park.position = Vector3(130.0, 0.0, 365.0)
+	park.material_override = _material(Color(0.20, 0.31, 0.20), 1.0)
+	add_child(park)
+	for path_spec in [
+		[Vector3(130.0, 0.22, 330.0), Vector3(130.0, 0.22, 400.0)],
+		[Vector3(92.0, 0.22, 365.0), Vector3(168.0, 0.22, 365.0)]
+	]:
+		var path := MeshInstance3D.new()
+		path.name = "CivicGreenWalk"
+		var paving := BoxMesh.new()
+		var start: Vector3 = path_spec[0]
+		var finish: Vector3 = path_spec[1]
+		paving.size = Vector3(3.0, 0.15, Vector2(start.x - finish.x, start.z - finish.z).length())
+		path.mesh = paving
+		path.position = (start + finish) * 0.5
+		path.rotation.y = -atan2(finish.x - start.x, finish.z - start.z)
+		path.material_override = _material(Color(0.43, 0.42, 0.35), 1.0)
+		add_child(path)
 
 func _build_abandoned_traffic() -> void:
 	for data in [

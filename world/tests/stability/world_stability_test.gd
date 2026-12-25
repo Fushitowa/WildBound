@@ -25,6 +25,7 @@ func _run_checks() -> void:
 		_finish(world)
 		return
 	var city := world.get_node_or_null("AbandonedCityCore") as Node3D
+	_expect(world.get_node_or_null("AuthoredWorldGround") is MeshInstance3D, "Authored map has a continuous ground surface")
 	_expect(city != null, "Authored abandoned city core loads")
 	_expect(world.get_tree().get_nodes_in_group("world_regions").size() == 7, "All seven authored world regions remain present")
 	if city != null:
@@ -41,6 +42,8 @@ func _run_checks() -> void:
 		_expect(city.get_node_or_null("BrokenWindows") is MultiMeshInstance3D, "City facade windows are batched")
 		_expect(city.get_node_or_null("ReclaimedIvy") is MultiMeshInstance3D, "Building ivy is batched")
 		_expect(city.get_node_or_null("UrbanTrees") is MultiMeshInstance3D, "Urban vegetation is batched")
+		_expect(city.get_node_or_null("CountyToResearchConnector") is MeshInstance3D, "County road connects to the northern research route")
+		_expect(city.get_node_or_null("CivicGreenSpace") is MeshInstance3D, "City layout preserves a civic open space")
 	_expect(world.get_tree().get_nodes_in_group("player").size() == 1, "World contains exactly one active player")
 	var visual_root := player.get_node_or_null("SurvivorVisual") as Node3D
 	_expect(visual_root != null and visual_root.visible, "Survivor visual root is visible")
@@ -165,7 +168,9 @@ func _run_checks() -> void:
 	_expect(health_fill.bg_color.is_equal_approx(Color(0.86, 0.22, 0.15)), "HUD uses the configured critical threshold")
 
 	var loaded_chunks: Dictionary = generator.get("loaded_chunks")
-	_expect(loaded_chunks.size() == 25, "Streamer loads the configured 5 by 5 chunk radius")
+	_expect(loaded_chunks.size() > 0 and loaded_chunks.size() < 25, "Streamer leaves authored-footprint tiles to the authored map")
+	for loaded_key in loaded_chunks.keys():
+		_expect(not bool(generator.call("_chunk_overlaps_authored_area", loaded_key)), "Streamed chunk does not overlap authored footprint")
 	var old_key: Vector2i = loaded_chunks.keys()[0]
 	var old_chunk: Node3D = loaded_chunks[old_key]
 	player.global_position += Vector3(5200.0, 0.0, 0.0)

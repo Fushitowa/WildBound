@@ -5,6 +5,7 @@ extends Node3D
 @export_range(1, 5) var render_radius: int = 2
 @export var world_seed: int = 183741
 @export_range(2, 64, 1) var terrain_segments: int = 12
+@export var authored_area_half_extents := Vector2(2340.0, 2340.0)
 
 var loaded_chunks: Dictionary = {}
 var current_chunk := Vector2i(2147483647, 2147483647)
@@ -52,6 +53,8 @@ func _sync_chunks(force: bool) -> void:
 	for z in range(player_chunk.y - render_radius, player_chunk.y + render_radius + 1):
 		for x in range(player_chunk.x - render_radius, player_chunk.x + render_radius + 1):
 			var key := Vector2i(x, z)
+			if _chunk_overlaps_authored_area(key):
+				continue
 			wanted[key] = true
 			if not loaded_chunks.has(key):
 				loaded_chunks[key] = _build_chunk(key)
@@ -109,26 +112,36 @@ func _build_chunk(key: Vector2i) -> Node3D:
 	var chunk_min_z := key.y * chunk_size
 	var center_x := chunk_min_x + chunk_size * 0.5
 	var center_z := chunk_min_z + chunk_size * 0.5
-	var in_authored_start := absf(center_x) < 2500.0 and absf(center_z) < 2250.0
 
 	var trees: Array[Vector3] = []
 	var tree_scales: Array[float] = []
 	var tree_tints: Array[Color] = []
-	if not in_authored_start:
-		var density := int(lerpf(22.0, 54.0, (biome_noise.get_noise_2d(center_x, center_z) + 1.0) * 0.5))
-		for i in range(density):
-			var x := chunk_min_x + seed_rng.randf_range(14.0, chunk_size - 14.0)
-			var z := chunk_min_z + seed_rng.randf_range(14.0, chunk_size - 14.0)
-			var scale := seed_rng.randf_range(0.75, 1.28)
-			trees.append(Vector3(x - chunk_min_x, _terrain_height(x, z), z - chunk_min_z))
-			tree_scales.append(scale)
-			var variation := seed_rng.randf_range(0.76, 1.18)
-			var contaminated := x > 550.0 and z > 250.0
-			var tint := Color(variation * (0.76 if contaminated else 1.0), variation * (0.87 if contaminated else 1.0), variation * (0.78 if contaminated else 1.0))
-			tree_tints.append(tint)
+	var density := int(lerpf(22.0, 54.0, (biome_noise.get_noise_2d(center_x, center_z) + 1.0) * 0.5))
+	for i in range(density):
+		var x := chunk_min_x + seed_rng.randf_range(14.0, chunk_size - 14.0)
+		var z := chunk_min_z + seed_rng.randf_range(14.0, chunk_size - 14.0)
+		var scale := seed_rng.randf_range(0.75, 1.28)
+		trees.append(Vector3(x - chunk_min_x, _terrain_height(x, z), z - chunk_min_z))
+		tree_scales.append(scale)
+		var variation := seed_rng.randf_range(0.76, 1.18)
+		var contaminated := x > 550.0 and z > 250.0
+		var tint := Color(variation * (0.76 if contaminated else 1.0), variation * (0.87 if contaminated else 1.0), variation * (0.78 if contaminated else 1.0))
+		tree_tints.append(tint)
 	_add_tree_instances(chunk, trees, tree_scales, tree_tints)
 	_add_ground_cover(chunk, key, seed_rng)
 	return chunk
+
+func _chunk_overlaps_authored_area(key: Vector2i) -> bool:
+	var min_x := float(key.x) * chunk_size
+	var min_z := float(key.y) * chunk_size
+	var max_x := min_x + chunk_size
+	var max_z := min_z + chunk_size
+	return not (
+		max_x <= -authored_area_half_extents.x
+		or min_x >= authored_area_half_extents.x
+		or max_z <= -authored_area_half_extents.y
+		or min_z >= authored_area_half_extents.y
+	)
 
 func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
 	var vertices := PackedVector3Array()
@@ -178,19 +191,15 @@ func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
 	terrain.name = "GeneratedTerrain"
 	terrain.mesh = mesh
 
-	var center_x := (key.x + 0.5) * chunk_size
-	var center_z := (key.y + 0.5) * chunk_size
-	var is_starting_area := absf(center_x) < 2500.0 and absf(center_z) < 2250.0
-	if not is_starting_area:
-		var body := StaticBody3D.new()
-		body.name = "FlatTerrainCollision"
-		var collision := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(chunk_size, 2.0, chunk_size)
-		collision.shape = shape
-		collision.position.y = -1.0
-		body.add_child(collision)
-		terrain.add_child(body)
+	var body := StaticBody3D.new()
+	body.name = "FlatTerrainCollision"
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(chunk_size, 2.0, chunk_size)
+	collision.shape = shape
+	collision.position.y = -1.0
+	body.add_child(collision)
+	terrain.add_child(body)
 	return terrain
 
 func _edge_blend(world_x: float, world_z: float) -> float:

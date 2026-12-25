@@ -50,13 +50,24 @@ func _create_environment() -> void:
 	add_child(sun)
 
 func _create_terrain() -> void:
+	# The central authored map owns a stable ground surface. Wilderness chunks begin
+	# beyond this aligned footprint, so streamed tiles never draw over authored content.
+	var authored_ground := MeshInstance3D.new()
+	authored_ground.name = "AuthoredWorldGround"
+	var ground_mesh := BoxMesh.new()
+	ground_mesh.size = Vector3(1872.0, 0.1, 1872.0)
+	authored_ground.mesh = ground_mesh
+	authored_ground.position.y = -0.05
+	authored_ground.material_override = _material(Color(0.28, 0.36, 0.24), 1.0)
+	add_child(authored_ground)
+
 	var ground_collision := StaticBody3D.new()
 	ground_collision.name = "StartingAreaGroundCollision"
 	var ground_shape := CollisionShape3D.new()
 	var ground_box := BoxShape3D.new()
-	ground_box.size = Vector3(2100.0, 6.0, 1900.0)
+	ground_box.size = Vector3(1872.0, 4.0, 1872.0)
 	ground_shape.shape = ground_box
-	ground_shape.position.y = -3.0
+	ground_shape.position.y = -2.0
 	ground_collision.add_child(ground_shape)
 	add_child(ground_collision)
 
@@ -255,6 +266,7 @@ func _create_procedural_extension() -> void:
 	generator.set_script(generator_script)
 	generator.top_level = true
 	generator.set("chunk_size", 780.0)
+	generator.set("authored_area_half_extents", Vector2(2340.0, 2340.0))
 	generator.set("player", get_node("PlayerSurvivor"))
 	add_child(generator)
 
