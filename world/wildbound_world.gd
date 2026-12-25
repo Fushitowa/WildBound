@@ -15,6 +15,7 @@ func _ready() -> void:
     _create_vegetation()
     _create_player()
     _create_camera()
+    _create_procedural_extension()
 
 func _create_environment() -> void:
     var env := WorldEnvironment.new()
@@ -42,18 +43,6 @@ func _create_environment() -> void:
     add_child(sun)
 
 func _create_terrain() -> void:
-    var ground := _box("BaseTerrain", Vector3(1700.0, 12.0, 1500.0), Vector3(0.0, -6.0, 0.0), Color(0.20, 0.29, 0.19))
-    ground.name = "BaseTerrain"
-    var ground_body := StaticBody3D.new()
-    ground_body.name = "GroundCollision"
-    var ground_shape := CollisionShape3D.new()
-    var ground_box := BoxShape3D.new()
-    ground_box.size = Vector3(1700.0, 12.0, 1500.0)
-    ground_shape.shape = ground_box
-    ground_shape.position = Vector3(0.0, -6.0, 0.0)
-    ground_body.add_child(ground_shape)
-    add_child(ground_body)
-
     # Low ridges give the forest and facility approaches a little silhouette variation.
     for ridge in [
         [Vector3(-690, 0, -410), Vector3(280, 28, 90), -12.0],
@@ -133,9 +122,17 @@ func _create_player() -> void:
     var player_script: Script = load("res://world/player_survivor.gd")
     var player := CharacterBody3D.new()
     player.set_script(player_script)
-    player.position = Vector3(-430.0, 14.0, 220.0)
+    player.position = Vector3(-585.0, 14.0, -330.0)
     add_child(player)
     _create_hud()
+
+func _create_procedural_extension() -> void:
+    var generator_script: Script = load("res://world/procedural_world.gd")
+    var generator := Node3D.new()
+    generator.name = "InfiniteWorldStreamer"
+    generator.set_script(generator_script)
+    generator.set("player", get_node("PlayerSurvivor"))
+    add_child(generator)
 
 func _create_hud() -> void:
     var layer := CanvasLayer.new()

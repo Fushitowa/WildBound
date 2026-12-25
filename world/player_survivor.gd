@@ -11,6 +11,7 @@ var visual_root: Node3D
 
 func _ready() -> void:
     name = "PlayerSurvivor"
+    add_to_group("player")
     camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
     _build_survivor_visual()
     _build_collision()
