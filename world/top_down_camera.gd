@@ -2,14 +2,14 @@ extends Camera3D
 
 @export var move_speed: float = 360.0
 @export var zoom_speed: float = 90.0
-@export var min_distance: float = 500.0
-@export var max_distance: float = 1600.0
+@export var min_distance: float = 380.0
+@export var max_distance: float = 1200.0
 @export_range(35.0, 75.0) var top_down_angle: float = 53.0
 @export var follow_smoothing: float = 6.0
 
 var focus_point := Vector3.ZERO
 var follow_target: Node3D
-var distance := 1050.0
+var distance := 680.0
 var yaw := 0.0
 
 func _ready() -> void:
