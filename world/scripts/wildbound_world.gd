@@ -1,6 +1,6 @@
 extends Node3D
 
-const CameraRig = preload("res://world/top_down_camera.gd")
+const CameraRig = preload("res://world/scripts/top_down_camera.gd")
 
 var rng := RandomNumberGenerator.new()
 var materials: Dictionary = {}
@@ -12,6 +12,7 @@ func _ready() -> void:
     _create_regions()
     _create_roads_and_river()
     _create_landmarks()
+    _create_abandoned_set_dressing()
     _create_vegetation()
     _create_player()
     _create_camera()
@@ -91,6 +92,90 @@ func _create_landmarks() -> void:
     _building("Emergency Shelter", Vector3(690, 0, 520), Vector3(52, 28, 42), Color(0.41, 0.39, 0.32), false)
     _building("Water Tower", Vector3(-500, 0, 275), Vector3(18, 80, 18), Color(0.45, 0.43, 0.36), false)
 
+func _create_abandoned_set_dressing() -> void:
+    _wrecked_vehicle(Vector3(-375, 0, 185), Color(0.32, 0.29, 0.23), -0.28)
+    _wrecked_vehicle(Vector3(-170, 0, 315), Color(0.27, 0.31, 0.31), 0.65)
+    _wrecked_vehicle(Vector3(-520, 0, 290), Color(0.39, 0.25, 0.18), -0.9)
+    _wrecked_vehicle(Vector3(70, 0, 190), Color(0.29, 0.32, 0.27), 0.12)
+    _wrecked_vehicle(Vector3(455, 0, 280), Color(0.34, 0.29, 0.22), -0.4)
+    _rubble(Vector3(-315, 0, 305), 24, 28.0)
+    _rubble(Vector3(-120, 0, 315), 17, 22.0)
+    _rubble(Vector3(555, 0, 185), 28, 48.0)
+    _rubble(Vector3(640, 0, 440), 18, 38.0)
+    _rusted_barrels(Vector3(410, 0, 190), 9)
+
+func _wrecked_vehicle(position: Vector3, color: Color, yaw: float) -> void:
+    var vehicle := Node3D.new()
+    vehicle.name = "AbandonedVehicle"
+    vehicle.position = position
+    vehicle.rotation.y = yaw
+    add_child(vehicle)
+
+    var body := MeshInstance3D.new()
+    var body_mesh := BoxMesh.new()
+    body_mesh.size = Vector3(28.0, 9.0, 14.0)
+    body.mesh = body_mesh
+    body.position = Vector3(0.0, 7.0, 0.0)
+    body.rotation_degrees.z = -4.0
+    body.material_override = _material(color.darkened(0.12), 0.95)
+    vehicle.add_child(body)
+
+    var cabin := MeshInstance3D.new()
+    var cabin_mesh := BoxMesh.new()
+    cabin_mesh.size = Vector3(13.0, 7.0, 11.0)
+    cabin.mesh = cabin_mesh
+    cabin.position = Vector3(-1.0, 14.0, 0.0)
+    cabin.material_override = _material(Color(0.13, 0.16, 0.15), 0.98)
+    vehicle.add_child(cabin)
+
+    for wheel_x in [-9.5, 9.5]:
+        for wheel_z in [-7.0, 7.0]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 3.5
+            wheel_mesh.bottom_radius = 3.5
+            wheel_mesh.height = 2.5
+            wheel.mesh = wheel_mesh
+            wheel.position = Vector3(wheel_x, 3.6, wheel_z)
+            wheel.rotation.z = PI * 0.5
+            wheel.material_override = _material(Color(0.10, 0.10, 0.09), 1.0)
+            vehicle.add_child(wheel)
+
+    var broken_window := MeshInstance3D.new()
+    var glass_mesh := BoxMesh.new()
+    glass_mesh.size = Vector3(0.7, 4.0, 7.0)
+    broken_window.mesh = glass_mesh
+    broken_window.position = Vector3(6.0, 14.0, -0.5)
+    broken_window.material_override = _material(Color(0.07, 0.09, 0.08), 0.9)
+    vehicle.add_child(broken_window)
+
+func _rubble(center: Vector3, count: int, radius: float) -> void:
+    for i in range(count):
+        var piece := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(rng.randf_range(4.0, 15.0), rng.randf_range(2.0, 8.0), rng.randf_range(4.0, 13.0))
+        piece.mesh = mesh
+        piece.position = center + Vector3(rng.randf_range(-radius, radius), mesh.size.y * 0.5, rng.randf_range(-radius, radius))
+        piece.rotation = Vector3(rng.randf_range(-0.16, 0.16), rng.randf_range(0.0, TAU), rng.randf_range(-0.16, 0.16))
+        var stone := Color(0.32, 0.32, 0.28).lerp(Color(0.40, 0.30, 0.22), rng.randf())
+        piece.material_override = _material(stone, 1.0)
+        piece.name = "BrokenMasonry"
+        add_child(piece)
+
+func _rusted_barrels(center: Vector3, count: int) -> void:
+    for i in range(count):
+        var barrel := MeshInstance3D.new()
+        var mesh := CylinderMesh.new()
+        mesh.top_radius = 3.0
+        mesh.bottom_radius = 3.4
+        mesh.height = 9.0
+        barrel.mesh = mesh
+        barrel.position = center + Vector3(rng.randf_range(-35.0, 35.0), 4.5, rng.randf_range(-30.0, 30.0))
+        barrel.rotation.z = rng.randf_range(-0.3, 0.3)
+        barrel.material_override = _material(Color(0.39, 0.22, 0.13), 0.95)
+        barrel.name = "RustyChemicalDrum"
+        add_child(barrel)
+
 func _create_vegetation() -> void:
     for i in range(300):
         var x := rng.randf_range(-850.0, -350.0)
@@ -119,15 +204,15 @@ func _create_camera() -> void:
     camera.follow_target = get_node("PlayerSurvivor")
 
 func _create_player() -> void:
-    var player_script: Script = load("res://world/player_survivor.gd")
+    var player_script: Script = load("res://world/scripts/player_survivor.gd")
     var player := CharacterBody3D.new()
     player.set_script(player_script)
-    player.position = Vector3(-585.0, 14.0, -330.0)
+    player.position = Vector3(-430.0, 15.0, 220.0)
     add_child(player)
     _create_hud()
 
 func _create_procedural_extension() -> void:
-    var generator_script: Script = load("res://world/procedural_world.gd")
+    var generator_script: Script = load("res://world/scripts/procedural_world.gd")
     var generator := Node3D.new()
     generator.name = "InfiniteWorldStreamer"
     generator.set_script(generator_script)
@@ -175,7 +260,7 @@ func _create_hud() -> void:
         slots.add_child(slot)
 
     var controls := Label.new()
-    controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM"
+    controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
     controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
     controls.offset_left = -430
     controls.offset_top = 20
@@ -444,4 +529,5 @@ func _material(color: Color, roughness: float) -> StandardMaterial3D:
     material.roughness = roughness
     materials[key] = material
     return material
+
 

@@ -4,6 +4,7 @@ extends CharacterBody3D
 @export var sprint_speed: float = 175.0
 @export var acceleration: float = 720.0
 @export var turn_speed: float = 9.0
+@export var respawn_position := Vector3(-430.0, 15.0, 220.0)
 
 var camera_rig: Camera3D
 var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
@@ -17,6 +18,9 @@ func _ready() -> void:
     _build_collision()
 
 func _physics_process(delta: float) -> void:
+    if global_position.y < -80.0:
+        _respawn()
+        return
     if camera_rig == null:
         camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
     var input := Vector2(
@@ -50,7 +54,19 @@ func _physics_process(delta: float) -> void:
         var desired_yaw := atan2(-direction.x, -direction.z)
         visual_root.rotation.y = lerp_angle(visual_root.rotation.y, desired_yaw, turn_speed * delta)
 
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+        _respawn()
+
+func _respawn() -> void:
+    global_position = respawn_position
+    velocity = Vector3.ZERO
+    if camera_rig != null:
+        camera_rig.set("focus_point", global_position)
+
 func _build_collision() -> void:
+    safe_margin = 0.08
+    floor_snap_length = 4.0
     var capsule := CapsuleShape3D.new()
     capsule.radius = 3.8
     capsule.height = 23.0
