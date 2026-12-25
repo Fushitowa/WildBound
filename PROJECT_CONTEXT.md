@@ -29,6 +29,8 @@ The authored map contains connected road ribbons, a river and crossings, simple 
 
 A male survivor is generated from modular primitive meshes in a visual root that can later be replaced by a rigged character scene. The current model has field clothing, vest, backpack, boots, and gloves, plus a capsule collider, gravity, camera-relative movement, turning, sprinting, and an R-key respawn. It has no skeletal animations yet. The camera follows the player and supports Q/E rotation and mouse-wheel zoom. A dedicated survival component owns health, hunger, thirst, stamina, configurable drain/damage/regen rates, and death state. The HUD's four survival bars update from component signals and show current values; the hotbar remains a visual mockup without inventory gameplay.
 
+The authored map retains seven regions and includes a connected abandoned city core built by `world/scripts/urban_city_builder.gd`: downtown, residential, commercial, hospital, industrial, and civic districts connect through an urban street grid. Building shells, garages, major vehicles, containers, and tanks have collision. Windows, ivy, and urban canopies are MultiMesh-batched. City buildings currently have exterior shells only; interiors and functional world interactions remain future work.
+
 Seeded wilderness chunks stream around the player. Chunk coordinates determine their seed, nearby chunks are generated, and distant chunks are freed. Foliage uses MultiMesh. The chunks currently use flat terrain and simple collision. Procedural chunks do not add roads, settlements, buildings, enemies, loot, or persistent world changes.
 
 ## Controls

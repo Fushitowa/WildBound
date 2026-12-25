@@ -24,6 +24,23 @@ func _run_checks() -> void:
 	if player == null or camera == null or generator == null:
 		_finish(world)
 		return
+	var city := world.get_node_or_null("AbandonedCityCore") as Node3D
+	_expect(city != null, "Authored abandoned city core loads")
+	_expect(world.get_tree().get_nodes_in_group("world_regions").size() == 7, "All seven authored world regions remain present")
+	if city != null:
+		var city_buildings := world.get_tree().get_nodes_in_group("city_buildings")
+		_expect(city_buildings.size() >= 28, "City contains distinct collidable buildings across its districts")
+		var hospital_found := false
+		var supermarket_found := false
+		for building in city_buildings:
+			var landmark_name := str(building.get_meta("landmark_name", ""))
+			hospital_found = hospital_found or landmark_name.contains("Hospital")
+			supermarket_found = supermarket_found or landmark_name.contains("Supermarket")
+		_expect(hospital_found, "Hospital landmark is present")
+		_expect(supermarket_found, "Commercial supermarket landmark is present")
+		_expect(city.get_node_or_null("BrokenWindows") is MultiMeshInstance3D, "City facade windows are batched")
+		_expect(city.get_node_or_null("ReclaimedIvy") is MultiMeshInstance3D, "Building ivy is batched")
+		_expect(city.get_node_or_null("UrbanTrees") is MultiMeshInstance3D, "Urban vegetation is batched")
 	_expect(world.get_tree().get_nodes_in_group("player").size() == 1, "World contains exactly one active player")
 	var visual_root := player.get_node_or_null("SurvivorVisual") as Node3D
 	_expect(visual_root != null and visual_root.visible, "Survivor visual root is visible")

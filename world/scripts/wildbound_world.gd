@@ -16,6 +16,7 @@ func _ready() -> void:
 	_create_terrain()
 	_create_regions()
 	_create_roads_and_river()
+	_create_city_core()
 	_create_landmarks()
 	_create_abandoned_set_dressing()
 	_create_vegetation()
@@ -79,6 +80,7 @@ func _create_regions() -> void:
 
 func _region(label: String, center: Vector3, size: Vector2, color: Color) -> void:
 	var patch := _box("Region_" + label.replace(" ", ""), Vector3(size.x, 0.1, size.y), center + Vector3(0, 0.05, 0), color)
+	patch.add_to_group("world_regions")
 	patch.material_override = _material(color, 0.92)
 
 func _create_roads_and_river() -> void:
@@ -92,10 +94,6 @@ func _create_roads_and_river() -> void:
 	_bridge(Vector3(448, 0, 112), "Central Highway Bridge")
 
 func _create_landmarks() -> void:
-	_building("Grocery Store", Vector3(-300, 0, 80), Vector3(82, 34, 60), Color(0.39, 0.34, 0.28), true)
-	_building("Town Clinic", Vector3(-80, 0, 90), Vector3(66, 30, 52), Color(0.49, 0.45, 0.38), true)
-	_building("Police Station", Vector3(-80, 0, 260), Vector3(72, 32, 55), Color(0.29, 0.34, 0.37), true)
-	_building("Collapsed Apartments", Vector3(-315, 0, 270), Vector3(88, 50, 56), Color(0.34, 0.33, 0.29), false)
 	_building("Farmstead", Vector3(-690, 0, 395), Vector3(66, 28, 48), Color(0.43, 0.36, 0.26), true)
 	_building("Barn", Vector3(-490, 0, 480), Vector3(90, 38, 65), Color(0.39, 0.27, 0.21), true)
 	_building("Hunting Cabin", Vector3(-685, 0, -430), Vector3(54, 25, 45), Color(0.32, 0.25, 0.19), true)
@@ -106,6 +104,13 @@ func _create_landmarks() -> void:
 	_building("Tank Farm", Vector3(365, 0, 70), Vector3(88, 25, 60), Color(0.39, 0.35, 0.27), false)
 	_building("Emergency Shelter", Vector3(690, 0, 520), Vector3(52, 28, 42), Color(0.41, 0.39, 0.32), false)
 	_building("Water Tower", Vector3(-500, 0, 275), Vector3(18, 80, 18), Color(0.45, 0.43, 0.36), false)
+
+func _create_city_core() -> void:
+	var city_script: Script = load("res://world/scripts/urban_city_builder.gd")
+	var city := Node3D.new()
+	city.name = "AbandonedCityCore"
+	city.set_script(city_script)
+	add_child(city)
 
 func _create_abandoned_set_dressing() -> void:
 	_wrecked_vehicle(Vector3(-375, 0, 185), Color(0.32, 0.29, 0.23), -0.28)

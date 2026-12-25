@@ -7,7 +7,7 @@
 - `render_radius` controls how many chunks are kept in each direction.
 - `terrain_segments` controls terrain mesh detail and collision resolution.
 
-The authored starting regions remain in the center. Generated terrain uses continuous seeded ground colors and flat, contiguous collision tiles. Generated trees and ground cover fill the wilderness beyond the authored map. Flat collision tiles keep the player stable at chunk boundaries. Vegetation uses MultiMesh instances to avoid creating a separate Actor for every plant.
+The authored seven-region map remains in the center. The abandoned-city core is authored by `urban_city_builder.gd`, which lays out a connected street grid and separate downtown, residential, commercial, hospital, industrial, and civic landmarks. Buildings and major obstacles have collision; windows, facade ivy, and urban canopies are batched with MultiMesh. The city uses reusable building/road/prop helpers and is intentionally exterior-only until interior scenes are authored. Generated terrain uses continuous seeded ground colors and flat, contiguous collision tiles. Generated trees and ground cover fill the wilderness beyond the authored map. Flat collision tiles keep the player stable at chunk boundaries. Wilderness vegetation uses MultiMesh instances to avoid creating a separate node for every plant.
 
 This is an effectively endless prototype. It does not yet generate roads, settlements, loot, enemies, or a persistent discovered-world map. Increase `render_radius` only after profiling the target hardware because each loaded chunk has terrain collision and foliage instances.
 
