@@ -257,6 +257,7 @@ func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "TestControlsHUD"
 	var meters := _hud_panel(Vector2(18, -205), Vector2(360, -20), Vector2(342, 185))
+	layer.add_child(meters)
 	var meter_box := VBoxContainer.new()
 	meter_box.add_theme_constant_override("separation", 7)
 	meters.add_child(meter_box)
@@ -271,12 +272,14 @@ func _create_hud() -> void:
 	_add_meter(meter_box, &"thirst", "THIRST", Color(0.38, 0.63, 0.68))
 
 	var hotbar := _hud_panel(Vector2(-220, -86), Vector2(220, -18), Vector2(0, 0.5))
+	hotbar.name = "Hotbar"
 	hotbar.anchor_left = 0.5
 	hotbar.anchor_right = 0.5
 	hotbar.offset_left = -220
 	hotbar.offset_right = 220
 	hotbar.offset_top = -86
 	hotbar.offset_bottom = -18
+	layer.add_child(hotbar)
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 6)
 	hotbar.add_child(slots)
@@ -371,7 +374,6 @@ func _on_stat_changed(stat_name: StringName, current: float, maximum: float) -> 
 	var fraction := 0.0 if maximum <= 0.0 else clampf(current / maximum, 0.0, 1.0)
 	bar.value = fraction * 100.0
 	value_label.text = "%d / %d" % [roundi(current), roundi(maximum)]
-	_update_stat_style(stat_name, fraction <= 0.2)
 
 func _on_critical_state_changed(stat_name: StringName, is_critical: bool) -> void:
 	_update_stat_style(stat_name, is_critical)

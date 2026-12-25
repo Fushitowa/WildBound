@@ -53,6 +53,9 @@ world/
       survival_component.gd         Health, hunger, thirst, stamina, and death state
     top_down_camera.gd              Follow, zoom, and rotation camera
     procedural_world.gd             Deterministic streamed wilderness chunks and foliage
+  tests/
+    survival/survival_smoke_test.tscn  Core stat and stamina regression checks
+    stability/world_stability_test.tscn  World, HUD, chunk, respawn, and zoom integration checks
   docs/PROCEDURAL_WORLD.md          Chunk behavior and limitations
 Unreal/Wildbound/                   Separate earlier UE5 architecture scaffold, not active Godot gameplay
 ```
@@ -71,7 +74,9 @@ Unreal/Wildbound/                   Separate earlier UE5 architecture scaffold, 
 
 The project has been launched with Godot 4.5.1 in editor/headless mode. A real GDScript launch blocker was found in `procedural_world.gd`: mixed tabs and spaces. The file indentation was normalized, and the project was subsequently started in Godot's `WILDBOUND (DEBUG)` window with the restored map visible. Continue to validate changes by opening/running the actual project; headless startup alone does not verify movement, camera feel, visuals, or collision.
 
-The Phase 1 survival smoke scene passes checks for initial values, clamping, damage, healing, need drain, starvation/dehydration damage, stamina consumption/regeneration/exhaustion, and the death signal/reset. Godot 4.5.1 headless startup of the main scene exits with code 0 and no script parse errors, but emits renderer/object teardown warnings when `--quit-after` closes the still-running world. The graphical death UI, input feel, and camera/movement behavior have not been manually exercised as part of this survival change.
+The Phase 1 survival smoke scene passes checks for initial values, clamping, damage, healing, need drain, starvation/dehydration damage, stamina consumption/regeneration/exhaustion, and the death signal/reset. Godot 4.5.1 headless startup of the main scene exits with code 0 and no script parse errors, but emits renderer/object teardown warnings when `--quit-after` closes the still-running world.
+
+The stability update also corrected missing CanvasLayer parenting for the survival panel and hotbar, which made both invisible in the running game. The updated world integration scene now checks that both are attached and that values are visible. Graphical startup confirmed the map and HUD render; headless integration tests cover death/fall respawn and smooth zoom. Held-key graphical movement was not manually verified in this pass.
 
 ## Suggested next development steps
 

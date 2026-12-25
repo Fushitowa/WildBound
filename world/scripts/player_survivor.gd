@@ -5,7 +5,7 @@ signal respawned_from_death
 
 @export var walk_speed: float = 4.2
 @export var sprint_speed: float = 7.0
-@export var acceleration: float = 720.0
+@export_range(10.0, 120.0, 1.0) var acceleration: float = 48.0
 @export var turn_speed: float = 9.0
 @export var respawn_position := Vector3(-430.0, 1.0, 220.0)
 
@@ -34,7 +34,7 @@ func _physics_process(delta: float) -> void:
     if global_position.y < -80.0:
         _respawn(false)
         return
-    if camera_rig == null:
+    if not is_instance_valid(camera_rig):
         camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
     var input := Vector2(
         float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
@@ -69,7 +69,8 @@ func _physics_process(delta: float) -> void:
     move_and_slide()
     if direction.length_squared() > 0.02:
         var desired_yaw := atan2(-direction.x, -direction.z)
-        visual_root.rotation.y = lerp_angle(visual_root.rotation.y, desired_yaw, turn_speed * delta)
+        var turn_weight := 1.0 - exp(-turn_speed * delta)
+        visual_root.rotation.y = lerp_angle(visual_root.rotation.y, desired_yaw, turn_weight)
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
@@ -83,7 +84,7 @@ func _respawn(restore_stats: bool) -> void:
     is_dead = false
     global_position = respawn_position
     velocity = Vector3.ZERO
-    if camera_rig != null:
+    if is_instance_valid(camera_rig):
         camera_rig.set("focus_point", global_position)
     if restore_stats and survival != null:
         survival.call("reset_for_respawn")

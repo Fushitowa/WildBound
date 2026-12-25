@@ -55,6 +55,10 @@ func _ready() -> void:
     _expect(not exhausted_sprint and not blocked_sprint, "Exhaustion blocks sprint until the key is released")
     survival.call("update_stamina", 0.1, false)
     survival.set("sprint_stamina_cost_per_second", 2.0)
+    survival.set("stamina", 1.0)
+    var premature_sprint: bool = bool(survival.call("update_stamina", 0.1, true))
+    _expect(not premature_sprint, "Sprint waits for the minimum stamina threshold")
+    survival.call("update_stamina", 0.3, true)
     var resumed_sprint: bool = bool(survival.call("update_stamina", 0.1, true))
     _expect(resumed_sprint, "Sprint can resume after stamina regeneration")
 

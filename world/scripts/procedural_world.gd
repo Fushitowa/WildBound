@@ -1,10 +1,10 @@
 extends Node3D
 
 @export var player: Node3D
-@export var chunk_size: float = 260.0
+@export_range(64.0, 4096.0, 1.0) var chunk_size: float = 260.0
 @export_range(1, 5) var render_radius: int = 2
 @export var world_seed: int = 183741
-@export var terrain_segments: int = 12
+@export_range(2, 64, 1) var terrain_segments: int = 12
 
 var loaded_chunks: Dictionary = {}
 var current_chunk := Vector2i(2147483647, 2147483647)
@@ -20,6 +20,9 @@ var grass_material: StandardMaterial3D
 var shrub_material: StandardMaterial3D
 
 func _ready() -> void:
+	chunk_size = maxf(chunk_size, 64.0)
+	render_radius = clampi(render_radius, 1, 5)
+	terrain_segments = clampi(terrain_segments, 2, 64)
 	height_noise.seed = world_seed
 	height_noise.frequency = 0.0027
 	height_noise.fractal_octaves = 4
@@ -152,7 +155,12 @@ func _create_terrain_mesh(key: Vector2i) -> MeshInstance3D:
 			var b := a + 1
 			var c := a + stride
 			var d := c + 1
-			indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+			indices.append(a)
+			indices.append(c)
+			indices.append(b)
+			indices.append(b)
+			indices.append(c)
+			indices.append(d)
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

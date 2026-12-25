@@ -25,6 +25,7 @@ signal died
 @export_range(1.0, 100.0, 1.0) var sprint_stamina_cost_per_second: float = 22.0
 @export_range(1.0, 100.0, 1.0) var stamina_regen_per_second: float = 18.0
 @export_range(0.0, 10.0, 0.1) var stamina_regen_delay: float = 1.2
+@export_range(1.0, 25.0, 0.5) var minimum_sprint_stamina: float = 5.0
 
 var health: float
 var hunger: float
@@ -98,7 +99,7 @@ func restore_thirst(amount: float) -> void:
 func update_stamina(delta: float, sprint_requested: bool) -> bool:
     if is_dead or delta <= 0.0:
         return false
-    if sprint_requested and stamina > 0.0 and not _sprint_exhausted:
+    if sprint_requested and stamina >= minimum_sprint_stamina and not _sprint_exhausted:
         _last_sprint_time = Time.get_ticks_msec() / 1000.0
         _change_stat(&"stamina", -sprint_stamina_cost_per_second * delta)
         if stamina <= 0.0:
