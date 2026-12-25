@@ -1,0 +1,18 @@
+{
+  "FileVersion": 3,
+  "Category": "Games",
+  "Description": "WILDBOUND - 3D post-apocalyptic survival game",
+  "Modules": [
+    {
+      "Name": "Wildbound",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "EnhancedInput",
+      "Enabled": true
+    }
+  ]
+}
