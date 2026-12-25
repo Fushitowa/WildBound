@@ -43,7 +43,20 @@ func _run_checks() -> void:
 		_expect(city.get_node_or_null("ReclaimedIvy") is MultiMeshInstance3D, "Building ivy is batched")
 		_expect(city.get_node_or_null("UrbanTrees") is MultiMeshInstance3D, "Urban vegetation is batched")
 		_expect(city.get_node_or_null("CountyToResearchConnector") is MeshInstance3D, "County road connects to the northern research route")
+		_expect(world.get_tree().get_nodes_in_group("city_road_surfaces").size() >= 12, "City roads have static walkable collision surfaces")
+		_expect(world.get_tree().get_nodes_in_group("city_sidewalk_surfaces").size() >= 24, "City sidewalks have static collision surfaces")
 		_expect(city.get_node_or_null("CivicGreenSpace") is MeshInstance3D, "City layout preserves a civic open space")
+		var sample := city.get_node_or_null("ResidentialQualitySample") as Node3D
+		_expect(sample != null, "Residential detail quality sample is present")
+		if sample != null:
+			var sample_car := sample.get_node_or_null("AbandonedSamplePickup") as StaticBody3D
+			_expect(sample_car != null and sample_car.find_children("*", "CollisionShape3D", true, false).size() > 0, "Detailed sample pickup blocks the player with a collision hull")
+			var porch := sample.get_node_or_null("ResidentialSamplePorchCollision") as StaticBody3D
+			_expect(porch != null and porch.find_children("*", "CollisionShape3D", true, false).size() > 0, "Raised sample porch has walkable collision")
+			var tree_colliders := sample.find_children("*", "StaticBody3D", true, false)
+			tree_colliders = tree_colliders.filter(func(body): return body.is_in_group("environment_sample_trees"))
+			_expect(tree_colliders.size() == 2, "Sample street trees have trunk collision")
+			_expect(int(sample.get_meta("road_crack_mark_count", 0)) == 3 and sample.get_node_or_null("ProceduralDetailBatch") is MultiMeshInstance3D, "Residential sample road has batched flush crack detail")
 	_expect(world.get_tree().get_nodes_in_group("player").size() == 1, "World contains exactly one active player")
 	var visual_root := player.get_node_or_null("SurvivorVisual") as Node3D
 	_expect(visual_root != null and visual_root.visible, "Survivor visual root is visible")

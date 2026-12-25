@@ -8,6 +8,7 @@ var window_transforms: Array[Transform3D] = []
 var tree_transforms: Array[Transform3D] = []
 var tree_colors: Array[Color] = []
 var ivy_transforms: Array[Transform3D] = []
+var sample_box_batches: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -52,15 +53,17 @@ func _road(start: Vector3, finish: Vector3, width: float, arterial: bool) -> Mes
 	road.rotation.y = -atan2(direction.x, direction.z)
 	road.material_override = _material(Color(0.19, 0.20, 0.19) if arterial else Color(0.23, 0.23, 0.21), 0.98)
 	add_child(road)
+	_attach_static_box_collision(road, "RoadSurfaceCollision", asphalt.size, "city_road_surfaces")
 	for side in [-1.0, 1.0]:
 		var sidewalk := MeshInstance3D.new()
 		var walk_mesh := BoxMesh.new()
 		walk_mesh.size = Vector3(3.0, 0.7, length)
 		sidewalk.mesh = walk_mesh
-		sidewalk.position = road.position + Vector3(side * (width * 0.5 + 1.7), 0.36, 0.0).rotated(Vector3.UP, road.rotation.y)
+		sidewalk.position = road.position + Vector3(side * (width * 0.5 + 1.7), 0.0, 0.0).rotated(Vector3.UP, road.rotation.y)
 		sidewalk.rotation.y = road.rotation.y
 		sidewalk.material_override = _material(Color(0.39, 0.38, 0.33), 0.95)
 		add_child(sidewalk)
+		_attach_static_box_collision(sidewalk, "SidewalkSurfaceCollision", walk_mesh.size, "city_sidewalk_surfaces")
 	if arterial:
 		var centerline := MeshInstance3D.new()
 		var line_mesh := BoxMesh.new()
@@ -71,6 +74,18 @@ func _road(start: Vector3, finish: Vector3, width: float, arterial: bool) -> Mes
 		centerline.material_override = _material(Color(0.61, 0.51, 0.28), 1.0)
 		add_child(centerline)
 	return road
+
+func _attach_static_box_collision(parent: Node3D, label: String, size: Vector3, group_name: String) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.add_to_group(group_name)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
+	return body
 
 func _build_downtown() -> void:
 	var towers: Array[Dictionary] = [
@@ -99,9 +114,191 @@ func _build_residential() -> void:
 	for spec in homes:
 		_building(spec)
 		_add_garage(spec["at"] + Vector3(-35.0, 0.0, 4.0))
+	# A single residential block is the quality sample for the next environment pass.
+	_build_residential_quality_sample(Vector3(-380.0, 0.0, 245.0), Vector3(48.0, 23.0, 38.0))
 	for yard in [Vector3(-445,0,150), Vector3(-360,0,185), Vector3(-322,0,300), Vector3(-195,0,360)]:
 		_add_fence(yard, Vector2(52,38))
 	_build_school(Vector3(-150, 0, 250))
+
+func _build_residential_quality_sample(at: Vector3, house_size: Vector3) -> void:
+	var sample := Node3D.new()
+	sample.name = "ResidentialQualitySample"
+	sample.add_to_group("environment_quality_samples")
+	add_child(sample)
+	# Weathered concrete plinth and a simple covered entry give the house readable depth.
+	_add_sample_box(sample, "FoundationPlinth", Vector3(house_size.x + 2.0, 1.8, house_size.z + 2.0), at + Vector3(0.0, 0.9, 0.0), Color(0.30, 0.30, 0.27))
+	_add_sample_box(sample, "FrontPorchDeck", Vector3(17.0, 1.1, 8.0), at + Vector3(0.0, 1.2, -house_size.z * 0.5 - 4.0), Color(0.34, 0.30, 0.24))
+	_add_sample_box(sample, "PorchCanopy", Vector3(20.0, 1.1, 7.5), at + Vector3(0.0, 7.8, -house_size.z * 0.5 - 3.7), Color(0.25, 0.25, 0.22))
+	var porch_collision := StaticBody3D.new()
+	porch_collision.name = "ResidentialSamplePorchCollision"
+	var porch_shape := CollisionShape3D.new()
+	var porch_box := BoxShape3D.new()
+	porch_box.size = Vector3(17.0, 1.1, 8.0)
+	porch_shape.shape = porch_box
+	porch_shape.position = at + Vector3(0.0, 1.2, -house_size.z * 0.5 - 4.0)
+	porch_collision.add_child(porch_shape)
+	var porch_ramp := CollisionShape3D.new()
+	var ramp_box := BoxShape3D.new()
+	ramp_box.size = Vector3(10.0, 0.6, 8.0)
+	porch_ramp.shape = ramp_box
+	porch_ramp.position = at + Vector3(0.0, 1.075, -house_size.z * 0.5 - 8.0)
+	porch_ramp.rotation.x = atan2(1.35, 8.0)
+	porch_collision.add_child(porch_ramp)
+	sample.add_child(porch_collision)
+	for x_offset in [-8.0, 8.0]:
+		_add_sample_box(sample, "PorchSupport", Vector3(0.8, 7.0, 0.8), at + Vector3(x_offset, 4.1, -house_size.z * 0.5 - 6.5), Color(0.32, 0.29, 0.23))
+	for step_index in range(2):
+		_add_sample_box(sample, "WornFrontStep", Vector3(10.0 - float(step_index) * 2.0, 0.7, 2.0), at + Vector3(0.0, 0.45 + float(step_index) * 0.7, -house_size.z * 0.5 - 8.0 + float(step_index) * 1.7), Color(0.38, 0.36, 0.31))
+	# Sills and boarded panes layer onto the existing broken-window batch.
+	for x_offset in [-15.0, 15.0]:
+		_add_sample_box(sample, "CrackedWindowSill", Vector3(10.0, 0.8, 1.1), at + Vector3(x_offset, 7.2, -house_size.z * 0.5 - 0.6), Color(0.31, 0.30, 0.26))
+		_add_sample_box(sample, "WeatheredWindowShutter", Vector3(1.4, 7.0, 0.8), at + Vector3(x_offset - 5.3, 10.4, -house_size.z * 0.5 - 0.7), Color(0.25, 0.24, 0.20))
+	# A short broken fence and a tipped bin imply an abandoned domestic space.
+	for index in range(5):
+		var post_x := at.x + 21.0 + float(index) * 4.2
+		_add_sample_box(sample, "BrokenFencePost", Vector3(0.9, 3.6 if index != 2 else 1.8, 0.9), Vector3(post_x, 1.8 if index != 2 else 0.9, at.z + 14.0), Color(0.27, 0.24, 0.19))
+	_add_sample_car(sample, Vector3(-370.0, 0.0, 280.0), Color(0.31, 0.30, 0.25))
+	_add_sample_tree(sample, Vector3(-447.0, 0.0, 267.0), 1.0)
+	_add_sample_tree(sample, Vector3(-347.0, 0.0, 272.0), 0.82)
+	_add_sample_road_wear(sample)
+	sample.set_meta("road_crack_mark_count", 3)
+	_flush_sample_box_batches()
+
+func _add_sample_box(parent: Node3D, label: String, size: Vector3, at: Vector3, color: Color, rotation: Vector3 = Vector3.ZERO) -> void:
+	var parent_id := parent.get_instance_id()
+	if not sample_box_batches.has(parent_id):
+		sample_box_batches[parent_id] = {"parent": parent, "transforms": [], "colors": []}
+	var batch: Dictionary = sample_box_batches[parent_id]
+	var transforms: Array = batch["transforms"]
+	var colors: Array = batch["colors"]
+	transforms.append(Transform3D(Basis.from_euler(rotation).scaled(size), at))
+	colors.append(color)
+	batch["transforms"] = transforms
+	batch["colors"] = colors
+	sample_box_batches[parent_id] = batch
+
+func _flush_sample_box_batches() -> void:
+	for batch_value in sample_box_batches.values():
+		var batch: Dictionary = batch_value
+		var parent := batch["parent"] as Node3D
+		var transforms: Array = batch["transforms"]
+		var colors: Array = batch["colors"]
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_colors = true
+		var unit_box := BoxMesh.new()
+		unit_box.size = Vector3.ONE
+		multi.mesh = unit_box
+		multi.instance_count = transforms.size()
+		for index in range(transforms.size()):
+			multi.set_instance_transform(index, transforms[index])
+			multi.set_instance_color(index, colors[index])
+		var details := MultiMeshInstance3D.new()
+		details.name = "ProceduralDetailBatch"
+		details.multimesh = multi
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.roughness = 0.96
+		details.material_override = material
+		parent.add_child(details)
+	sample_box_batches.clear()
+
+func _add_sample_car(parent: Node3D, at: Vector3, body_color: Color) -> void:
+	var car := StaticBody3D.new()
+	car.name = "AbandonedSamplePickup"
+	car.position = at
+	var hull := CollisionShape3D.new()
+	var hull_shape := BoxShape3D.new()
+	hull_shape.size = Vector3(31.0, 12.0, 15.0)
+	hull.shape = hull_shape
+	hull.position.y = 6.0
+	car.add_child(hull)
+	_add_sample_box(car, "RustyPickupBody", Vector3(31.0, 6.0, 14.0), Vector3(0.0, 4.0, 0.0), body_color, Vector3(0.0, 0.0, -0.025))
+	_add_sample_box(car, "Cabin", Vector3(15.0, 6.0, 12.0), Vector3(-1.0, 9.2, 0.0), Color(0.12, 0.16, 0.16))
+	_add_sample_box(car, "PickupBed", Vector3(10.0, 1.0, 11.0), Vector3(9.0, 7.5, 0.0), Color(0.20, 0.20, 0.17))
+	_add_sample_box(car, "FrontBumper", Vector3(1.3, 1.3, 15.5), Vector3(-16.0, 2.4, 0.0), Color(0.23, 0.23, 0.21))
+	_add_sample_box(car, "RearBumper", Vector3(1.2, 1.2, 15.5), Vector3(16.0, 2.4, 0.0), Color(0.23, 0.23, 0.21))
+	for side in [-1.0, 1.0]:
+		for axle_x in [-10.5, 10.5]:
+			var tire := MeshInstance3D.new()
+			var tire_mesh := CylinderMesh.new()
+			tire_mesh.top_radius = 3.0
+			tire_mesh.bottom_radius = 3.0
+			tire_mesh.height = 1.8
+			tire.mesh = tire_mesh
+			tire.position = Vector3(axle_x, 3.0, side * 7.0)
+			tire.rotation.x = PI * 0.5
+			tire.material_override = _material(Color(0.08, 0.09, 0.085), 1.0)
+			car.add_child(tire)
+			var hub := MeshInstance3D.new()
+			var hub_mesh := CylinderMesh.new()
+			hub_mesh.top_radius = 1.0
+			hub_mesh.bottom_radius = 1.0
+			hub_mesh.height = 2.0
+			hub.mesh = hub_mesh
+			hub.rotation.x = PI * 0.5
+			hub.position = Vector3(axle_x, 3.0, side * 7.9)
+			hub.material_override = _material(Color(0.34, 0.32, 0.27), 0.8)
+			car.add_child(hub)
+	_add_sample_box(car, "BrokenTailgate", Vector3(1.0, 6.0, 12.0), Vector3(16.0, 7.0, 0.0), Color(0.24, 0.23, 0.19))
+	parent.add_child(car)
+
+func _add_sample_tree(parent: Node3D, at: Vector3, tree_scale: float) -> void:
+	var tree := StaticBody3D.new()
+	tree.name = "OvergrownStreetTree"
+	tree.add_to_group("environment_sample_trees")
+	tree.position = at
+	tree.scale = Vector3.ONE * tree_scale
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 1.4
+	trunk_mesh.bottom_radius = 2.4
+	trunk_mesh.height = 18.0
+	trunk.mesh = trunk_mesh
+	trunk.position.y = 9.0
+	trunk.material_override = _material(Color(0.25, 0.20, 0.15), 1.0)
+	tree.add_child(trunk)
+	var trunk_hit := CollisionShape3D.new()
+	var trunk_shape := CylinderShape3D.new()
+	trunk_shape.radius = 2.3
+	trunk_shape.height = 18.0
+	trunk_hit.shape = trunk_shape
+	trunk_hit.position.y = 9.0
+	tree.add_child(trunk_hit)
+	for branch_index in range(3):
+		var branch := MeshInstance3D.new()
+		var branch_mesh := CylinderMesh.new()
+		branch_mesh.top_radius = 0.45
+		branch_mesh.bottom_radius = 0.8
+		branch_mesh.height = 13.0
+		branch.mesh = branch_mesh
+		branch.position = Vector3(float(branch_index - 1) * 3.0, 14.0 + float(branch_index % 2) * 3.0, float((branch_index % 2) * 3 - 1))
+		branch.rotation.z = deg_to_rad(-25.0 + float(branch_index) * 15.0)
+		branch.rotation.x = deg_to_rad(18.0 * float(branch_index - 1))
+		branch.material_override = trunk.material_override
+		tree.add_child(branch)
+	for crown_index in range(5):
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 8.0 if crown_index == 0 else 6.2
+		crown_mesh.height = crown_mesh.radius * 1.8
+		crown.mesh = crown_mesh
+		var angle := float(crown_index) * TAU / 5.0
+		crown.position = Vector3(cos(angle) * (2.0 if crown_index else 0.0), 23.0 + float(crown_index % 2) * 4.0, sin(angle) * (2.0 if crown_index else 0.0))
+		crown.material_override = _material(Color(0.18 + 0.025 * float(crown_index), 0.27 + 0.025 * float(crown_index), 0.17), 1.0)
+		tree.add_child(crown)
+	parent.add_child(tree)
+
+func _add_sample_road_wear(parent: Node3D) -> void:
+	# Flat marks stay flush to the asphalt so the player cannot snag on decorative cracks.
+	for crack in [
+		[Vector3(-447.0, 0.42, 301.0), Vector3(12.0, 0.08, 0.45), -0.28],
+		[Vector3(-421.0, 0.42, 307.0), Vector3(9.0, 0.08, 0.4), 0.36],
+		[Vector3(-394.0, 0.42, 299.0), Vector3(14.0, 0.08, 0.5), -0.12]
+	]:
+		_add_sample_box(parent, "AsphaltCrack", crack[1], crack[0], Color(0.10, 0.11, 0.105), Vector3(0.0, float(crack[2]), 0.0))
+	for patch_index in range(3):
+		_add_sample_box(parent, "AsphaltRepair", Vector3(5.0 + float(patch_index), 0.07, 3.5), Vector3(-458.0 + float(patch_index) * 18.0, 0.43, 312.0), Color(0.16, 0.17, 0.16))
 
 func _build_commercial() -> void:
 	var shops: Array[Dictionary] = [
