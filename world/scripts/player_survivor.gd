@@ -3,8 +3,8 @@ extends CharacterBody3D
 signal died
 signal respawned_from_death
 
-@export_range(1.0, 12.0, 0.1) var walk_speed: float = 4.8
-@export_range(2.0, 18.0, 0.1) var sprint_speed: float = 8.5
+@export_range(1.0, 20.0, 0.1) var walk_speed: float = 8.0
+@export_range(2.0, 24.0, 0.1) var sprint_speed: float = 15.0
 @export_range(10.0, 80.0, 1.0) var acceleration: float = 48.0
 @export var turn_speed: float = 9.0
 @export_range(3.0, 16.0, 0.1) var jump_velocity: float = 9.0

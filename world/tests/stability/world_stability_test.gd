@@ -70,7 +70,7 @@ func _run_checks() -> void:
 	var walked_distance := Vector2(player.global_position.x - walk_start.x, player.global_position.z - walk_start.z).length()
 	var walked_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_expect(walked_distance > 1.0, "Input Map forward action moves the survivor")
-	_expect(walked_speed >= 4.2 and walked_speed <= 5.4, "Walking reaches its tuned speed")
+	_expect(walked_speed >= 7.4 and walked_speed <= 8.6, "Walking reaches its tuned speed")
 	_expect(player.get("animation_state") == &"walking", "Walking selects its procedural animation state")
 	_expect(player.get_node_or_null("SurvivorVisual/LeftLegPivot") is Node3D and player.get_node_or_null("SurvivorVisual/RightArmPivot") is Node3D, "Character has separate animated limb pivots")
 	var right_start := player.global_position
