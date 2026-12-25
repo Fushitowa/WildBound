@@ -24,6 +24,21 @@ func _run_checks() -> void:
 	if player == null or camera == null or generator == null:
 		_finish(world)
 		return
+	_expect(world.get_tree().get_nodes_in_group("player").size() == 1, "World contains exactly one active player")
+	var visual_root := player.get_node_or_null("SurvivorVisual") as Node3D
+	_expect(visual_root != null and visual_root.visible, "Survivor visual root is visible")
+	var character_meshes: Array[Node] = []
+	if visual_root != null:
+		character_meshes = visual_root.find_children("*", "MeshInstance3D", true, false)
+	_expect(character_meshes.size() >= 20, "Survivor has a complete modular 3D mesh")
+	_expect(player.scale.is_equal_approx(Vector3.ONE * 0.8), "Survivor uses a readable world scale")
+	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Player starts at its configured spawn position")
+	_expect(camera.get("follow_target") == player, "Camera targets the active player")
+	var collision := player.get_node_or_null("PlayerCollider") as CollisionShape3D
+	_expect(collision != null and collision.shape is CapsuleShape3D, "Player has a capsule collider")
+	for frame in range(6):
+		await get_tree().physics_frame
+	_expect(player.is_on_floor(), "Player settles onto the starting ground")
 
 	var survival: Node = player.get_node("SurvivalComponent")
 	var stat_widgets: Dictionary = world.get("stat_widgets")

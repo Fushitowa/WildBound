@@ -7,12 +7,13 @@ signal respawned_from_death
 @export var sprint_speed: float = 7.0
 @export_range(10.0, 120.0, 1.0) var acceleration: float = 48.0
 @export var turn_speed: float = 9.0
-@export var respawn_position := Vector3(-430.0, 1.0, 220.0)
+@export var respawn_position := Vector3(-1075.0, 0.05, 550.0)
 
 var camera_rig: Camera3D
 var survival: Node
 var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 var visual_root: Node3D
+var visual_materials: Dictionary = {}
 var is_dead: bool = false
 
 func _ready() -> void:
@@ -82,6 +83,8 @@ func respawn_after_death() -> void:
 
 func _respawn(restore_stats: bool) -> void:
     is_dead = false
+    if is_instance_valid(visual_root):
+        visual_root.visible = true
     global_position = respawn_position
     velocity = Vector3.ZERO
     if is_instance_valid(camera_rig):
@@ -101,11 +104,12 @@ func _build_collision() -> void:
     safe_margin = 0.08
     floor_snap_length = 4.0
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 3.8
-    capsule.height = 23.0
+    capsule.radius = 3.5
+    capsule.height = 22.0
     var collider := CollisionShape3D.new()
+    collider.name = "PlayerCollider"
     collider.shape = capsule
-    collider.position.y = 12.0
+    collider.position.y = capsule.height * 0.5
     add_child(collider)
 
 func _build_survivor_visual() -> void:
@@ -113,30 +117,37 @@ func _build_survivor_visual() -> void:
     visual_root.name = "SurvivorVisual"
     add_child(visual_root)
 
-    var coat := Color(0.20, 0.27, 0.23)
-    var coat_light := Color(0.29, 0.35, 0.28)
-    var pants := Color(0.20, 0.22, 0.21)
-    var boots := Color(0.12, 0.12, 0.11)
-    var skin := Color(0.66, 0.48, 0.36)
-    var hair := Color(0.14, 0.12, 0.10)
-    var pack := Color(0.34, 0.30, 0.20)
+    var jacket := Color(0.19, 0.25, 0.22)
+    var jacket_trim := Color(0.27, 0.32, 0.27)
+    var vest := Color(0.29, 0.27, 0.20)
+    var trousers := Color(0.17, 0.19, 0.18)
+    var boots := Color(0.105, 0.10, 0.085)
+    var skin := Color(0.62, 0.43, 0.32)
+    var hair := Color(0.11, 0.095, 0.075)
+    var pack := Color(0.31, 0.28, 0.19)
+    var cloth_dark := Color(0.13, 0.15, 0.14)
 
-    _capsule("Jacket", 3.25, 10.0, Vector3(0.0, 10.0, 0.0), coat)
-    _capsule("Neck", 1.15, 2.0, Vector3(0.0, 16.1, 0.0), skin)
-    _sphere("Head", 2.8, Vector3(0.0, 19.4, 0.0), skin)
-    _sphere("Hair", 2.85, Vector3(0.0, 21.1, 0.35), hair)
-    _box("Scarf", Vector3(3.0, 1.2, 2.5), Vector3(0.0, 15.2, -0.25), Color(0.44, 0.20, 0.13))
+    # This container is the visual replacement point for a future rigged character scene.
+    _capsule("Jacket", 2.55, 11.0, Vector3(0.0, 10.1, 0.0), jacket)
+    _box("FieldVest", Vector3(4.25, 7.2, 1.05), Vector3(0.0, 10.2, -1.65), vest)
+    _box("VestStrapLeft", Vector3(0.62, 6.8, 0.4), Vector3(-1.45, 10.3, -2.2), vest.lightened(0.09))
+    _box("VestStrapRight", Vector3(0.62, 6.8, 0.4), Vector3(1.45, 10.3, -2.2), vest.lightened(0.09))
+    _box("ChestPouch", Vector3(1.75, 1.8, 0.95), Vector3(1.2, 8.4, -2.25), pack)
+    _capsule("Neck", 0.9, 1.8, Vector3(0.0, 15.8, 0.0), skin)
+    _sphere("Head", 1.95, Vector3(0.0, 18.25, 0.0), skin)
+    _sphere("Hair", 1.98, Vector3(0.0, 19.55, 0.30), hair)
+    _box("Scarf", Vector3(3.8, 1.2, 2.5), Vector3(0.0, 15.2, -0.2), Color(0.40, 0.19, 0.13))
 
     for side in [-1.0, 1.0]:
-        _capsule("Sleeve", 1.5, 8.5, Vector3(side * 4.2, 10.8, 0.0), coat_light, Vector3(0.0, 0.0, side * -0.12))
-        _sphere("Glove", 1.5, Vector3(side * 4.5, 6.2, -0.1), boots)
-        _capsule("TrouserLeg", 1.8, 7.3, Vector3(side * 1.75, 3.7, 0.15), pants)
-        _box("Boot", Vector3(3.1, 2.3, 5.0), Vector3(side * 1.75, 1.2, -0.8), boots)
+        _capsule("Sleeve", 1.15, 8.2, Vector3(side * 3.05, 10.7, 0.0), jacket_trim, Vector3(0.0, 0.0, side * -0.16))
+        _sphere("Glove", 0.95, Vector3(side * 3.55, 6.25, -0.12), cloth_dark)
+        _capsule("TrouserLeg", 1.25, 8.0, Vector3(side * 1.25, 4.25, 0.12), trousers)
+        _box("Boot", Vector3(2.4, 1.8, 4.1), Vector3(side * 1.25, 1.1, -0.65), boots)
 
-    _box("Backpack", Vector3(5.4, 7.4, 3.4), Vector3(0.0, 10.5, 3.0), pack)
-    _box("PackTopFlap", Vector3(5.8, 1.4, 3.6), Vector3(0.0, 14.3, 3.0), pack.lightened(0.1))
-    _box("Belt", Vector3(6.0, 1.1, 4.2), Vector3(0.0, 6.4, 0.0), Color(0.12, 0.13, 0.11))
-    _box("RadioPouch", Vector3(2.0, 3.0, 1.4), Vector3(3.8, 7.5, -1.0), Color(0.28, 0.27, 0.20))
+    _box("Backpack", Vector3(4.9, 6.9, 3.0), Vector3(0.0, 10.5, 2.85), pack)
+    _box("PackTopFlap", Vector3(5.1, 1.3, 3.2), Vector3(0.0, 14.5, 2.85), pack.lightened(0.1))
+    _box("Belt", Vector3(5.0, 1.0, 3.1), Vector3(0.0, 6.55, 0.0), cloth_dark)
+    _box("UtilityPouch", Vector3(1.55, 2.1, 1.35), Vector3(-2.65, 6.7, -0.7), pack.darkened(0.08))
 
 func _capsule(label: String, radius: float, height: float, at: Vector3, color: Color, tilt: Vector3 = Vector3.ZERO) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -172,7 +183,11 @@ func _box(label: String, size: Vector3, at: Vector3, color: Color) -> void:
     visual_root.add_child(mesh_instance)
 
 func _material(color: Color) -> StandardMaterial3D:
+    var key := color.to_html()
+    if visual_materials.has(key):
+        return visual_materials[key]
     var material := StandardMaterial3D.new()
     material.albedo_color = color
     material.roughness = 0.88
+    visual_materials[key] = material
     return material

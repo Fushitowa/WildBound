@@ -217,7 +217,8 @@ func _create_camera() -> void:
 	camera.top_level = true
 	camera.min_distance = 180.0
 	camera.max_distance = 4200.0
-	camera.distance = 850.0
+	# Keep the survivor large enough to read immediately while retaining a useful view of the road.
+	camera.distance = 320.0
 	camera.zoom_speed = 120.0
 	camera.top_down_angle = 58.0
 	camera.follow_smoothing = 8.0
@@ -229,9 +230,8 @@ func _create_player() -> void:
 	var player := CharacterBody3D.new()
 	player.set_script(player_script)
 	player.top_level = true
-	player.scale = Vector3.ONE * 0.085
-	player.position = Vector3(-1075.0, 1.0, 550.0)
-	player.set("respawn_position", player.position)
+	player.scale = Vector3.ONE * 0.8
+	player.position = player.get("respawn_position")
 	survival_component = Node.new()
 	survival_component.name = "SurvivalComponent"
 	survival_component.set_script(SURVIVAL_SCRIPT)
