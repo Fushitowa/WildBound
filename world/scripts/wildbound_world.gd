@@ -1,529 +1,290 @@
 extends Node3D
 
 const CameraRig = preload("res://world/scripts/top_down_camera.gd")
+const SURVIVOR = preload("res://world/scripts/player_survivor.gd")
+const MAP_PATH := "res://world/data/philippines_country.json"
+const MAP_ORIGIN := Vector2(122.5, 12.0)
+const MAP_SCALE := 86.0
 
 var rng := RandomNumberGenerator.new()
 var materials: Dictionary = {}
 
 func _ready() -> void:
     rng.seed = 8132026
+    var map_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
+    for place_data in map_data.get("places", []):
+        _places_cache.append({"lon": place_data.lon, "lat": place_data.lat})
     _create_environment()
-    _create_terrain()
-    _create_regions()
-    _create_roads_and_river()
-    _create_landmarks()
-    _create_abandoned_set_dressing()
-    _create_vegetation()
+    _create_ocean()
+    _create_islands(map_data.get("islands", []))
+    _create_city_markers(map_data.get("places", []))
     _create_player()
     _create_camera()
-    _create_procedural_extension()
+    _create_map_hud()
 
 func _create_environment() -> void:
     var env := WorldEnvironment.new()
     var settings := Environment.new()
-    settings.background_mode = Environment.BG_SKY
-    settings.sky = Sky.new()
-    settings.sky.sky_material = ProceduralSkyMaterial.new()
+    settings.background_mode = Environment.BG_COLOR
+    settings.background_color = Color(0.035, 0.095, 0.13)
     settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    settings.ambient_light_color = Color(0.57, 0.65, 0.61)
-    settings.ambient_light_energy = 0.8
+    settings.ambient_light_color = Color(0.67, 0.76, 0.71)
+    settings.ambient_light_energy = 0.9
     settings.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    settings.fog_enabled = true
-    settings.fog_light_color = Color(0.38, 0.47, 0.42)
-    settings.fog_light_energy = 0.52
-    settings.fog_density = 0.00018
     env.environment = settings
     add_child(env)
 
     var sun := DirectionalLight3D.new()
-    sun.name = "LateAfternoonSun"
+    sun.name = "CloudedTropicalSun"
     sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-    sun.light_color = Color(1.0, 0.85, 0.68)
-    sun.light_energy = 1.15
+    sun.light_color = Color(0.91, 0.84, 0.69)
+    sun.light_energy = 1.0
     sun.shadow_enabled = true
     add_child(sun)
 
-func _create_terrain() -> void:
-    var ground_collision := StaticBody3D.new()
-    ground_collision.name = "StartingAreaGroundCollision"
-    var ground_shape := CollisionShape3D.new()
-    var ground_box := BoxShape3D.new()
-    ground_box.size = Vector3(2100.0, 6.0, 1900.0)
-    ground_shape.shape = ground_box
-    ground_shape.position.y = -3.0
-    ground_collision.add_child(ground_shape)
-    add_child(ground_collision)
+func _create_ocean() -> void:
+    var ocean := MeshInstance3D.new()
+    ocean.name = "PhilippineSea"
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(12000.0, 14500.0)
+    ocean.mesh = plane
+    ocean.position = Vector3(0.0, -4.0, 0.0)
+    ocean.material_override = _material(Color(0.035, 0.16, 0.20), 0.58)
+    add_child(ocean)
 
-    # Low ridges give the forest and facility approaches a little silhouette variation.
-    for ridge in [
-        [Vector3(-690, 0, -410), Vector3(280, 28, 90), -12.0],
-        [Vector3(30, 0, -570), Vector3(360, 20, 70), 8.0],
-        [Vector3(600, 0, -270), Vector3(220, 18, 80), -18.0]
-    ]:
-        var hill := _box("TerrainRidge", ridge[1], ridge[0] + Vector3(0, -3, 0), Color(0.25, 0.33, 0.21))
-        hill.rotation_degrees.y = ridge[2]
+func _create_islands(islands: Array) -> void:
+    for island_data in islands:
+        var points: PackedVector2Array = _coordinates_to_world(island_data.get("points", []))
+        if points.size() < 3:
+            continue
+        _create_island_surface(String(island_data.get("name", "Island")), points)
 
-func _create_regions() -> void:
-    _region("Rural Countryside", Vector3(-590, 0, 360), Vector2(510, 420), Color(0.28, 0.38, 0.23))
-    _region("Abandoned Town", Vector3(-215, 0, 165), Vector2(410, 360), Color(0.35, 0.37, 0.29))
-    _region("Dense Forest", Vector3(-585, 0, -330), Vector2(540, 430), Color(0.14, 0.28, 0.19))
-    _region("Research Facility", Vector3(-80, 0, -355), Vector2(360, 290), Color(0.33, 0.36, 0.31))
-    _region("Military Facility", Vector3(370, 0, -390), Vector2(390, 300), Color(0.32, 0.35, 0.29))
-    _region("Industrial Wasteland", Vector3(435, 0, 105), Vector2(410, 390), Color(0.37, 0.34, 0.26))
-    _region("Chemical Exclusion Zone", Vector3(665, 0, 480), Vector2(330, 310), Color(0.34, 0.32, 0.23))
+func _create_island_surface(island_name: String, points: PackedVector2Array) -> void:
+    var triangles := Geometry2D.triangulate_polygon(points)
+    if triangles.is_empty():
+        push_warning("Could not triangulate Philippine island outline: " + island_name)
+        return
 
-func _region(label: String, center: Vector3, size: Vector2, color: Color) -> void:
-    var patch := _box("Region_" + label.replace(" ", ""), Vector3(size.x, 0.1, size.y), center + Vector3(0, 0.05, 0), color)
-    patch.material_override = _material(color, 0.92)
+    var vertices := PackedVector3Array()
+    var indices := PackedInt32Array()
+    var colors := PackedColorArray()
+    for point in points:
+        vertices.append(Vector3(point.x, 0.0, point.y))
+        colors.append(_terrain_color(point))
+    for index in triangles:
+        indices.append(index)
 
-func _create_roads_and_river() -> void:
-    _ribbon("CountyRoad", [Vector3(-820, 0, 470), Vector3(-590, 0, 360), Vector3(-430, 0, 300), Vector3(-215, 0, 165), Vector3(-130, 0, -80), Vector3(-80, 0, -355)], 20.0, Color(0.29, 0.28, 0.24))
-    _ribbon("EasternHighway", [Vector3(-215, 0, 165), Vector3(40, 0, 185), Vector3(250, 0, 150), Vector3(435, 0, 105), Vector3(540, 0, 320), Vector3(665, 0, 480)], 24.0, Color(0.27, 0.27, 0.25))
-    _ribbon("ForestServiceRoad", [Vector3(-585, 0, -330), Vector3(-375, 0, -270), Vector3(-80, 0, -355), Vector3(150, 0, -420), Vector3(370, 0, -390)], 15.0, Color(0.32, 0.31, 0.25))
-    _ribbon("RailSpur", [Vector3(-300, 0, 225), Vector3(5, 0, 275), Vector3(275, 0, 240), Vector3(435, 0, 105)], 8.0, Color(0.20, 0.21, 0.19))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_COLOR] = colors
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var land_material := _material(Color.WHITE, 0.96)
+    land_material.vertex_color_use_as_albedo = true
+    land_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    mesh.surface_set_material(0, land_material)
 
-    _ribbon("ContaminatedRiver", [Vector3(250, 0, -690), Vector3(285, 0, -440), Vector3(350, 0, -170), Vector3(420, 0, 50), Vector3(515, 0, 270), Vector3(625, 0, 580), Vector3(700, 0, 700)], 74.0, Color(0.20, 0.34, 0.32))
-    _bridge(Vector3(355, 0, -155), "Northern Service Bridge")
-    _bridge(Vector3(448, 0, 112), "Central Highway Bridge")
+    var island := MeshInstance3D.new()
+    island.name = island_name.replace(" ", "")
+    island.mesh = mesh
+    island.position.y = 0.5
+    add_child(island)
 
-func _create_landmarks() -> void:
-    _building("Grocery Store", Vector3(-300, 0, 80), Vector3(82, 34, 60), Color(0.39, 0.34, 0.28), true)
-    _building("Town Clinic", Vector3(-80, 0, 90), Vector3(66, 30, 52), Color(0.49, 0.45, 0.38), true)
-    _building("Police Station", Vector3(-80, 0, 260), Vector3(72, 32, 55), Color(0.29, 0.34, 0.37), true)
-    _building("Collapsed Apartments", Vector3(-315, 0, 270), Vector3(88, 50, 56), Color(0.34, 0.33, 0.29), false)
-    _building("Farmstead", Vector3(-690, 0, 395), Vector3(66, 28, 48), Color(0.43, 0.36, 0.26), true)
-    _building("Barn", Vector3(-490, 0, 480), Vector3(90, 38, 65), Color(0.39, 0.27, 0.21), true)
-    _building("Hunting Cabin", Vector3(-685, 0, -430), Vector3(54, 25, 45), Color(0.32, 0.25, 0.19), true)
-    _building("Research Block", Vector3(-80, 0, -370), Vector3(106, 42, 75), Color(0.43, 0.45, 0.42), true)
-    _building("Military Barracks", Vector3(315, 0, -425), Vector3(86, 31, 52), Color(0.31, 0.36, 0.30), true)
-    _building("Watchtower", Vector3(465, 0, -340), Vector3(24, 68, 24), Color(0.31, 0.34, 0.29), false)
-    _building("Chemical Works", Vector3(490, 0, 145), Vector3(112, 46, 84), Color(0.36, 0.35, 0.29), false)
-    _building("Tank Farm", Vector3(365, 0, 70), Vector3(88, 25, 60), Color(0.39, 0.35, 0.27), false)
-    _building("Emergency Shelter", Vector3(690, 0, 520), Vector3(52, 28, 42), Color(0.41, 0.39, 0.32), false)
-    _building("Water Tower", Vector3(-500, 0, 275), Vector3(18, 80, 18), Color(0.45, 0.43, 0.36), false)
+    var collision_body := StaticBody3D.new()
+    collision_body.name = "IslandGround_" + island.name
+    var collision := CollisionShape3D.new()
+    var shape := ConcavePolygonShape3D.new()
+    var faces := PackedVector3Array()
+    for triangle_index in triangles:
+        faces.append(Vector3(points[triangle_index].x, 0.0, points[triangle_index].y))
+    shape.set_faces(faces)
+    collision.shape = shape
+    collision_body.add_child(collision)
+    add_child(collision_body)
 
-func _create_abandoned_set_dressing() -> void:
-    _wrecked_vehicle(Vector3(-375, 0, 185), Color(0.32, 0.29, 0.23), -0.28)
-    _wrecked_vehicle(Vector3(-170, 0, 315), Color(0.27, 0.31, 0.31), 0.65)
-    _wrecked_vehicle(Vector3(-520, 0, 290), Color(0.39, 0.25, 0.18), -0.9)
-    _wrecked_vehicle(Vector3(70, 0, 190), Color(0.29, 0.32, 0.27), 0.12)
-    _wrecked_vehicle(Vector3(455, 0, 280), Color(0.34, 0.29, 0.22), -0.4)
-    _rubble(Vector3(-315, 0, 305), 24, 28.0)
-    _rubble(Vector3(-120, 0, 315), 17, 22.0)
-    _rubble(Vector3(555, 0, 185), 28, 48.0)
-    _rubble(Vector3(640, 0, 440), 18, 38.0)
-    _rusted_barrels(Vector3(410, 0, 190), 9)
+    _scatter_abandoned_growth(island_name, points)
 
-func _wrecked_vehicle(vehicle_position: Vector3, color: Color, yaw: float) -> void:
-    var vehicle := Node3D.new()
-    vehicle.name = "AbandonedVehicle"
-    vehicle.position = vehicle_position
-    vehicle.rotation.y = yaw
-    add_child(vehicle)
+func _coordinates_to_world(coordinates: Array) -> PackedVector2Array:
+    var result := PackedVector2Array()
+    for coordinate in coordinates:
+        var longitude := float(coordinate[0])
+        var latitude := float(coordinate[1])
+        var x := (longitude - MAP_ORIGIN.x) * cos(deg_to_rad(MAP_ORIGIN.y)) * MAP_SCALE
+        var z := (MAP_ORIGIN.y - latitude) * MAP_SCALE
+        result.append(Vector2(x, z))
+    return result
 
-    var body := MeshInstance3D.new()
-    var body_mesh := BoxMesh.new()
-    body_mesh.size = Vector3(28.0, 9.0, 14.0)
-    body.mesh = body_mesh
-    body.position = Vector3(0.0, 7.0, 0.0)
-    body.rotation_degrees.z = -4.0
-    body.material_override = _material(color.darkened(0.12), 0.95)
-    vehicle.add_child(body)
+func _terrain_color(point: Vector2) -> Color:
+    var noise := sin(point.x * 0.0061) * cos(point.y * 0.0043)
+    var contamination := clampf((point.x + point.y * 0.25 - 450.0) / 2800.0, 0.0, 0.24)
+    return Color(0.21 + noise * 0.035 - contamination * 0.12, 0.34 + noise * 0.045 - contamination * 0.16, 0.22 + noise * 0.025 - contamination * 0.07)
 
-    var cabin := MeshInstance3D.new()
-    var cabin_mesh := BoxMesh.new()
-    cabin_mesh.size = Vector3(13.0, 7.0, 11.0)
-    cabin.mesh = cabin_mesh
-    cabin.position = Vector3(-1.0, 14.0, 0.0)
-    cabin.material_override = _material(Color(0.13, 0.16, 0.15), 0.98)
-    vehicle.add_child(cabin)
+func _scatter_abandoned_growth(island_name: String, outline: PackedVector2Array) -> void:
+    if island_name != "Luzon" and island_name != "Mindanao" and island_name != "Visayas":
+        return
+    var bounds := _bounds(outline)
+    var center := (bounds.position + bounds.size * 0.5)
+    var tree_mesh := _tree_mesh()
+    var trees := MultiMesh.new()
+    trees.transform_format = MultiMesh.TRANSFORM_3D
+    trees.use_colors = true
+    trees.mesh = tree_mesh
+    var accepted: Array[Vector3] = []
+    var colors: Array[Color] = []
+    var attempts := 0
+    while accepted.size() < 120 and attempts < 900:
+        attempts += 1
+        var candidate := Vector2(rng.randf_range(bounds.position.x, bounds.end.x), rng.randf_range(bounds.position.y, bounds.end.y))
+        if not Geometry2D.is_point_in_polygon(candidate, outline):
+            continue
+        if _near_city(candidate):
+            continue
+        if candidate.distance_to(center) < minf(bounds.size.x, bounds.size.y) * 0.12:
+            continue
+        accepted.append(Vector3(candidate.x, 3.0, candidate.y))
+        var tint := rng.randf_range(0.72, 1.12)
+        colors.append(Color(tint, tint * 0.94, tint * 0.80))
+    trees.instance_count = accepted.size()
+    for i in range(accepted.size()):
+        var scale := rng.randf_range(0.65, 1.45)
+        var tree_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * scale)
+        trees.set_instance_transform(i, Transform3D(tree_basis, accepted[i]))
+        trees.set_instance_color(i, colors[i])
+    var forest := MultiMeshInstance3D.new()
+    forest.name = "ReclaimedTropicalForest_" + island_name.replace(" ", "")
+    forest.multimesh = trees
+    add_child(forest)
 
-    for wheel_x in [-9.5, 9.5]:
-        for wheel_z in [-7.0, 7.0]:
-            var wheel := MeshInstance3D.new()
-            var wheel_mesh := CylinderMesh.new()
-            wheel_mesh.top_radius = 3.5
-            wheel_mesh.bottom_radius = 3.5
-            wheel_mesh.height = 2.5
-            wheel.mesh = wheel_mesh
-            wheel.position = Vector3(wheel_x, 3.6, wheel_z)
-            wheel.rotation.z = PI * 0.5
-            wheel.material_override = _material(Color(0.10, 0.10, 0.09), 1.0)
-            vehicle.add_child(wheel)
+func _tree_mesh() -> Mesh:
+    var trunk := CylinderMesh.new()
+    trunk.top_radius = 1.3
+    trunk.bottom_radius = 2.0
+    trunk.height = 26.0
+    trunk.material = _material(Color(0.25, 0.18, 0.12), 1.0)
+    var canopy := SphereMesh.new()
+    canopy.radius = 10.0
+    canopy.height = 20.0
+    canopy.material = _material(Color(0.24, 0.35, 0.22), 1.0)
+    var combined := ArrayMesh.new()
+    var trunk_arrays := trunk.surface_get_arrays(0)
+    combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trunk_arrays)
+    combined.surface_set_material(0, trunk.material)
+    var canopy_arrays := canopy.surface_get_arrays(0)
+    var vertices: PackedVector3Array = canopy_arrays[Mesh.ARRAY_VERTEX]
+    for i in range(vertices.size()):
+        vertices[i].y += 21.0
+    canopy_arrays[Mesh.ARRAY_VERTEX] = vertices
+    combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, canopy_arrays)
+    combined.surface_set_material(1, canopy.material)
+    return combined
 
-    var broken_window := MeshInstance3D.new()
-    var glass_mesh := BoxMesh.new()
-    glass_mesh.size = Vector3(0.7, 4.0, 7.0)
-    broken_window.mesh = glass_mesh
-    broken_window.position = Vector3(6.0, 14.0, -0.5)
-    broken_window.material_override = _material(Color(0.07, 0.09, 0.08), 0.9)
-    vehicle.add_child(broken_window)
+func _near_city(point: Vector2) -> bool:
+    for place in _places_cache:
+        var city_position := _coordinates_to_world([[place.lon, place.lat]])[0]
+        if city_position.distance_to(point) < 82.0:
+            return true
+    return false
 
-func _rubble(center: Vector3, count: int, radius: float) -> void:
-    for i in range(count):
-        var piece := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(rng.randf_range(4.0, 15.0), rng.randf_range(2.0, 8.0), rng.randf_range(4.0, 13.0))
-        piece.mesh = mesh
-        piece.position = center + Vector3(rng.randf_range(-radius, radius), mesh.size.y * 0.5, rng.randf_range(-radius, radius))
-        piece.rotation = Vector3(rng.randf_range(-0.16, 0.16), rng.randf_range(0.0, TAU), rng.randf_range(-0.16, 0.16))
-        var stone := Color(0.32, 0.32, 0.28).lerp(Color(0.40, 0.30, 0.22), rng.randf())
-        piece.material_override = _material(stone, 1.0)
-        piece.name = "BrokenMasonry"
-        add_child(piece)
+var _places_cache: Array[Dictionary] = []
 
-func _rusted_barrels(center: Vector3, count: int) -> void:
-    for i in range(count):
-        var barrel := MeshInstance3D.new()
-        var mesh := CylinderMesh.new()
-        mesh.top_radius = 3.0
-        mesh.bottom_radius = 3.4
-        mesh.height = 9.0
-        barrel.mesh = mesh
-        barrel.position = center + Vector3(rng.randf_range(-35.0, 35.0), 4.5, rng.randf_range(-30.0, 30.0))
-        barrel.rotation.z = rng.randf_range(-0.3, 0.3)
-        barrel.material_override = _material(Color(0.39, 0.22, 0.13), 0.95)
-        barrel.name = "RustyChemicalDrum"
-        add_child(barrel)
+func _create_city_markers(places: Array) -> void:
+    for item in places:
+        var place: Dictionary = item
+        var city_position := _coordinates_to_world([[place.lon, place.lat]])[0]
+        var is_capital := place.kind == "capital"
+        _create_ruined_city(place.name, city_position, is_capital)
 
-func _create_vegetation() -> void:
-    for i in range(300):
-        var x := rng.randf_range(-850.0, -350.0)
-        var z := rng.randf_range(-560.0, -100.0)
-        if Vector2(x + 585.0, z + 330.0).length() > 92.0:
-            _tree(Vector3(x, 0, z), rng.randf_range(0.8, 1.35), rng.randf() < 0.72)
-    for i in range(85):
-        var x := rng.randf_range(-830.0, 120.0)
-        var z := rng.randf_range(70.0, 670.0)
-        if not _inside_town(x, z):
-            _tree(Vector3(x, 0, z), rng.randf_range(0.55, 1.0), rng.randf() < 0.38)
-    for i in range(40):
-        var x := rng.randf_range(440.0, 810.0)
-        var z := rng.randf_range(345.0, 630.0)
-        _tree(Vector3(x, 0, z), rng.randf_range(0.65, 1.1), false, true)
-    _create_forest_floor()
+func _create_ruined_city(city_name: String, city_position: Vector2, is_capital: bool) -> void:
+    var city := Node3D.new()
+    city.name = "RuinedCity_" + city_name.replace(" ", "")
+    city.position = Vector3(city_position.x, 1.5, city_position.y)
+    add_child(city)
 
-func _inside_town(x: float, z: float) -> bool:
-    return x > -430.0 and x < 5.0 and z > -20.0 and z < 340.0
+    var block_count := 12 if is_capital else 7
+    var radius := 48.0 if is_capital else 30.0
+    for i in range(block_count):
+        var angle := TAU * float(i) / float(block_count) + rng.randf_range(-0.18, 0.18)
+        var distance := rng.randf_range(10.0, radius)
+        var footprint := Vector2(rng.randf_range(6.0, 14.0), rng.randf_range(5.0, 12.0))
+        var ruin := MeshInstance3D.new()
+        var building := BoxMesh.new()
+        building.size = Vector3(footprint.x, rng.randf_range(6.0, 18.0), footprint.y)
+        ruin.mesh = building
+        ruin.position = Vector3(cos(angle) * distance, building.size.y * 0.5, sin(angle) * distance)
+        ruin.rotation.y = rng.randf_range(0.0, TAU)
+        ruin.material_override = _material(Color(0.31, 0.30, 0.25), 0.98)
+        city.add_child(ruin)
+
+    var beacon := MeshInstance3D.new()
+    var marker := CylinderMesh.new()
+    marker.top_radius = 5.0 if is_capital else 3.3
+    marker.bottom_radius = marker.top_radius
+    marker.height = 3.0
+    beacon.mesh = marker
+    beacon.material_override = _material(Color(0.78, 0.59, 0.29), 0.85)
+    city.add_child(beacon)
+    _label(city_name, Vector3(city_position.x, 24.0, city_position.y), 22 if is_capital else 16, Color(0.88, 0.86, 0.72))
+
+func _create_player() -> void:
+    var player := CharacterBody3D.new()
+    player.set_script(SURVIVOR)
+    var manila := _coordinates_to_world([[120.9842, 14.5995]])[0]
+    player.position = Vector3(manila.x, 1.0, manila.y)
+    player.set("respawn_position", player.position)
+    player.scale = Vector3.ONE * 0.85
+    add_child(player)
 
 func _create_camera() -> void:
     var camera := CameraRig.new()
     camera.name = "TopDownCamera"
-    camera.position = Vector3(0, 400, 300)
-    add_child(camera)
+    camera.min_distance = 450.0
+    camera.max_distance = 2400.0
+    camera.distance = 1750.0
+    camera.top_down_angle = 76.0
+    camera.move_speed = 680.0
     camera.follow_target = get_node("PlayerSurvivor")
+    add_child(camera)
 
-func _create_player() -> void:
-    var player_script: Script = load("res://world/scripts/player_survivor.gd")
-    var player := CharacterBody3D.new()
-    player.set_script(player_script)
-    player.position = Vector3(-430.0, 1.0, 220.0)
-    add_child(player)
-    _create_hud()
-
-func _create_procedural_extension() -> void:
-    var generator_script: Script = load("res://world/scripts/procedural_world.gd")
-    var generator := Node3D.new()
-    generator.name = "InfiniteWorldStreamer"
-    generator.set_script(generator_script)
-    generator.set("player", get_node("PlayerSurvivor"))
-    add_child(generator)
-
-func _create_hud() -> void:
+func _create_map_hud() -> void:
     var layer := CanvasLayer.new()
-    layer.name = "TestControlsHUD"
-    var meters := _hud_panel(Vector2(18, -190), Vector2(278, -20), Vector2(260, 170))
-    var meter_box := VBoxContainer.new()
-    meter_box.add_theme_constant_override("separation", 7)
-    meters.add_child(meter_box)
     var title := Label.new()
-    title.text = "FIELD STATUS  /  FOREST"
-    title.add_theme_font_size_override("font_size", 15)
-    title.add_theme_color_override("font_color", Color(0.80, 0.82, 0.68))
-    meter_box.add_child(title)
-    _add_meter(meter_box, "HEALTH", 0.82, Color(0.73, 0.28, 0.22))
-    _add_meter(meter_box, "STAMINA", 0.68, Color(0.74, 0.72, 0.39))
-    _add_meter(meter_box, "HUNGER", 0.54, Color(0.66, 0.61, 0.37))
-    _add_meter(meter_box, "THIRST", 0.73, Color(0.38, 0.63, 0.68))
-
-    var hotbar := _hud_panel(Vector2(-220, -86), Vector2(220, -18), Vector2(0, 0.5))
-    hotbar.anchor_left = 0.5
-    hotbar.anchor_right = 0.5
-    hotbar.offset_left = -220
-    hotbar.offset_right = 220
-    hotbar.offset_top = -86
-    hotbar.offset_bottom = -18
-    var slots := HBoxContainer.new()
-    slots.add_theme_constant_override("separation", 6)
-    hotbar.add_child(slots)
-    for item in ["1  /  HATCHET", "2  /  WRAP", "3  /  EMPTY", "4  /  EMPTY", "5  /  EMPTY"]:
-        var slot := PanelContainer.new()
-        slot.custom_minimum_size = Vector2(78, 54)
-        slot.add_theme_stylebox_override("panel", _hud_style(Color(0.09, 0.11, 0.10, 0.92), Color(0.50, 0.48, 0.36, 0.82)))
-        var slot_label := Label.new()
-        slot_label.text = item
-        slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        slot_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-        slot_label.add_theme_font_size_override("font_size", 11)
-        slot_label.add_theme_color_override("font_color", Color(0.82, 0.81, 0.70))
-        slot.add_child(slot_label)
-        slots.add_child(slot)
-
+    title.text = "WILDBOUND  /  THE PHILIPPINES  /  AFTER THE FALL"
+    title.position = Vector2(22.0, 18.0)
+    title.add_theme_font_size_override("font_size", 18)
+    title.add_theme_color_override("font_color", Color(0.86, 0.86, 0.74))
+    layer.add_child(title)
     var controls := Label.new()
-    controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
+    controls.text = "WASD / ARROWS MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
     controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-    controls.offset_left = -430
-    controls.offset_top = 20
-    controls.offset_right = -20
-    controls.offset_bottom = 46
+    controls.offset_left = -600.0
+    controls.offset_top = 18.0
+    controls.offset_right = -20.0
+    controls.offset_bottom = 44.0
     controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     controls.add_theme_font_size_override("font_size", 12)
-    controls.add_theme_color_override("font_color", Color(0.82, 0.83, 0.76))
+    controls.add_theme_color_override("font_color", Color(0.83, 0.84, 0.77))
     layer.add_child(controls)
     add_child(layer)
 
-func _hud_panel(offset: Vector2, bottom_right: Vector2, size: Vector2) -> PanelContainer:
-    var panel := PanelContainer.new()
-    panel.anchor_top = 1.0
-    panel.anchor_bottom = 1.0
-    panel.offset_left = offset.x
-    panel.offset_top = offset.y
-    panel.offset_right = bottom_right.x
-    panel.offset_bottom = bottom_right.y
-    panel.custom_minimum_size = size
-    panel.add_theme_stylebox_override("panel", _hud_style(Color(0.055, 0.07, 0.065, 0.88), Color(0.38, 0.42, 0.35, 0.82)))
-    return panel
-
-func _hud_style(background: Color, border: Color) -> StyleBoxFlat:
-    var style := StyleBoxFlat.new()
-    style.bg_color = background
-    style.border_color = border
-    style.set_border_width_all(1)
-    style.set_corner_radius_all(4)
-    style.content_margin_left = 10
-    style.content_margin_right = 10
-    style.content_margin_top = 8
-    style.content_margin_bottom = 8
-    return style
-
-func _add_meter(parent: VBoxContainer, title: String, value: float, color: Color) -> void:
-    var row := HBoxContainer.new()
-    row.add_theme_constant_override("separation", 8)
-    var label := Label.new()
-    label.text = title
-    label.custom_minimum_size.x = 62
-    label.add_theme_font_size_override("font_size", 11)
-    label.add_theme_color_override("font_color", Color(0.75, 0.76, 0.70))
-    row.add_child(label)
-    var bar := ProgressBar.new()
-    bar.custom_minimum_size = Vector2(150, 13)
-    bar.min_value = 0.0
-    bar.max_value = 1.0
-    bar.value = value
-    bar.show_percentage = false
-    bar.add_theme_stylebox_override("background", _hud_style(Color(0.15, 0.16, 0.14), Color(0.25, 0.26, 0.23)))
-    bar.add_theme_stylebox_override("fill", _hud_style(color, color.lightened(0.15)))
-    row.add_child(bar)
-    parent.add_child(row)
-
-func _create_forest_floor() -> void:
-    var blade := CylinderMesh.new()
-    blade.top_radius = 0.05
-    blade.bottom_radius = 0.52
-    blade.height = 4.8
-    var grass_material := StandardMaterial3D.new()
-    grass_material.albedo_color = Color(0.35, 0.43, 0.25)
-    grass_material.vertex_color_use_as_albedo = true
-    grass_material.roughness = 1.0
-    blade.material = grass_material
-
-    var grass := MultiMesh.new()
-    grass.transform_format = MultiMesh.TRANSFORM_3D
-    grass.use_colors = true
-    grass.mesh = blade
-    grass.instance_count = 2200
-    for i in range(grass.instance_count):
-        var x := rng.randf_range(-820.0, -350.0)
-        var z := rng.randf_range(-555.0, -105.0)
-        var height_scale := rng.randf_range(0.55, 1.45)
-        var instance_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * height_scale)
-        grass.set_instance_transform(i, Transform3D(instance_basis, Vector3(x, 2.3 * height_scale, z)))
-        grass.set_instance_color(i, Color(rng.randf_range(0.68, 1.18), rng.randf_range(0.72, 1.14), rng.randf_range(0.62, 0.96)))
-    var grass_instance := MultiMeshInstance3D.new()
-    grass_instance.name = "ForestGrass"
-    grass_instance.multimesh = grass
-    add_child(grass_instance)
-
-    var shrub_mesh := SphereMesh.new()
-    shrub_mesh.radius = 1.0
-    shrub_mesh.height = 2.0
-    var shrub_material := _material(Color(0.20, 0.32, 0.19), 1.0)
-    shrub_mesh.material = shrub_material
-    var shrubs := MultiMesh.new()
-    shrubs.transform_format = MultiMesh.TRANSFORM_3D
-    shrubs.instance_count = 250
-    shrubs.mesh = shrub_mesh
-    for i in range(shrubs.instance_count):
-        var x := rng.randf_range(-825.0, -355.0)
-        var z := rng.randf_range(-560.0, -105.0)
-        var spread := rng.randf_range(3.5, 8.0)
-        var instance_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(spread, rng.randf_range(1.2, 2.6), spread))
-        shrubs.set_instance_transform(i, Transform3D(instance_basis, Vector3(x, 3.0, z)))
-    var shrub_instance := MultiMeshInstance3D.new()
-    shrub_instance.name = "ForestUnderstory"
-    shrub_instance.multimesh = shrubs
-    add_child(shrub_instance)
-
-func _building(label: String, building_position: Vector3, size: Vector3, color: Color, accessible: bool) -> void:
-    var parent := Node3D.new()
-    parent.name = label.replace(" ", "")
-    parent.position = building_position
-    add_child(parent)
-
-    var body := MeshInstance3D.new()
-    var body_mesh := BoxMesh.new()
-    body_mesh.size = Vector3(size.x, size.y, size.z)
-    body.mesh = body_mesh
-    body.position.y = size.y * 0.5
-    body.material_override = _material(color, 0.86)
-    parent.add_child(body)
-
-    var roof := MeshInstance3D.new()
-    var roof_mesh := BoxMesh.new()
-    roof_mesh.size = Vector3(size.x * 1.08, maxf(3.0, size.y * 0.12), size.z * 1.08)
-    roof.mesh = roof_mesh
-    roof.position.y = size.y + maxf(3.0, size.y * 0.06)
-    roof.material_override = _material(color.darkened(0.22), 0.9)
-    parent.add_child(roof)
-
-    if accessible:
-        _building_details(parent, size, color)
-    var building_body := StaticBody3D.new()
-    building_body.name = "BuildingCollision"
-    var building_shape := CollisionShape3D.new()
-    var building_box := BoxShape3D.new()
-    building_box.size = size
-    building_shape.shape = building_box
-    building_shape.position.y = size.y * 0.5
-    building_body.add_child(building_shape)
-    parent.add_child(building_body)
-
-func _building_details(parent: Node3D, size: Vector3, color: Color) -> void:
-    # Open door gaps and floor markers make selected buildings readable as interior blockouts.
-    var door := MeshInstance3D.new()
-    var door_mesh := BoxMesh.new()
-    door_mesh.size = Vector3(minf(10.0, size.x * 0.2), size.y * 0.48, 2.0)
-    door.mesh = door_mesh
-    door.position = Vector3(0, size.y * 0.24, size.z * 0.5 + 1.0)
-    door.material_override = _material(Color(0.12, 0.13, 0.12), 1.0)
-    parent.add_child(door)
-
-    var floor_marker := MeshInstance3D.new()
-    var floor_mesh := BoxMesh.new()
-    floor_mesh.size = Vector3(size.x * 0.82, 0.6, size.z * 0.80)
-    floor_marker.mesh = floor_mesh
-    floor_marker.position.y = 0.5
-    floor_marker.material_override = _material(color.lightened(0.25), 0.95)
-    parent.add_child(floor_marker)
-
-func _bridge(bridge_position: Vector3, label: String) -> void:
-    var bridge := _box("Bridge", Vector3(56, 5, 94), bridge_position + Vector3(0, 2, 0), Color(0.37, 0.35, 0.30))
-    bridge.rotation_degrees.y = -20.0
-
-func _start_marker(marker_position: Vector3) -> void:
-    var marker := MeshInstance3D.new()
-    var mesh := CylinderMesh.new()
-    mesh.top_radius = 13.0
-    mesh.bottom_radius = 13.0
-    mesh.height = 8.0
-    marker.mesh = mesh
-    marker.position = marker_position + Vector3(0, 5, 0)
-    marker.material_override = _material(Color(0.78, 0.68, 0.32), 0.6)
-    add_child(marker)
-    _label("START", marker_position + Vector3(0, 27, -25), 19, Color(1.0, 0.90, 0.55))
-
-func _tree(tree_position: Vector3, scale: float, pine: bool, dead: bool = false) -> void:
-    var tree := Node3D.new()
-    tree.position = tree_position
-    tree.scale = Vector3.ONE * scale
-    add_child(tree)
-
-    var trunk := MeshInstance3D.new()
-    var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 2.6
-    trunk_mesh.bottom_radius = 4.2
-    trunk_mesh.height = 28.0
-    trunk.mesh = trunk_mesh
-    trunk.position.y = 14.0
-    trunk.material_override = _material(Color(0.26, 0.20, 0.15), 1.0)
-    tree.add_child(trunk)
-
-    if pine:
-        for layer in range(3):
-            var crown := MeshInstance3D.new()
-            var crown_mesh := CylinderMesh.new()
-            crown_mesh.top_radius = 0.0
-            crown_mesh.bottom_radius = 17.0 - layer * 2.5
-            crown_mesh.height = 35.0
-            crown.mesh = crown_mesh
-            crown.position.y = 30.0 + layer * 17.0
-            crown.material_override = _material(Color(0.22, 0.30, 0.22) if not dead else Color(0.31, 0.28, 0.23), 1.0)
-            tree.add_child(crown)
-    else:
-        var crown := MeshInstance3D.new()
-        var crown_mesh := SphereMesh.new()
-        crown_mesh.radius = 22.0
-        crown_mesh.height = 42.0
-        crown.mesh = crown_mesh
-        crown.position.y = 43.0
-        crown.material_override = _material(Color(0.26, 0.37, 0.23) if not dead else Color(0.35, 0.29, 0.22), 1.0)
-        tree.add_child(crown)
-
-func _box(label: String, size: Vector3, box_position: Vector3, color: Color) -> MeshInstance3D:
-    var instance := MeshInstance3D.new()
-    instance.name = label
-    var mesh := BoxMesh.new()
-    mesh.size = size
-    instance.mesh = mesh
-    instance.position = box_position
-    instance.material_override = _material(color, 0.96)
-    add_child(instance)
-    return instance
-
-func _ribbon(label: String, points: Array[Vector3], width: float, color: Color) -> void:
-    var vertices := PackedVector3Array()
-    var indices := PackedInt32Array()
-    for i in range(points.size()):
-        var tangent: Vector3
-        if i == 0:
-            tangent = points[1] - points[0]
-        elif i == points.size() - 1:
-            tangent = points[i] - points[i - 1]
-        else:
-            tangent = points[i + 1] - points[i - 1]
-        var side := Vector3(-tangent.z, 0.0, tangent.x).normalized() * width * 0.5
-        vertices.append(points[i] + side + Vector3(0, 0.25, 0))
-        vertices.append(points[i] - side + Vector3(0, 0.25, 0))
-        if i < points.size() - 1:
-            var base := i * 2
-            indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
-    var arrays := []
-    arrays.resize(Mesh.ARRAY_MAX)
-    arrays[Mesh.ARRAY_VERTEX] = vertices
-    arrays[Mesh.ARRAY_INDEX] = indices
-    var mesh := ArrayMesh.new()
-    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-    var path := MeshInstance3D.new()
-    path.name = label
-    path.mesh = mesh
-    path.material_override = _material(color, 1.0)
-    add_child(path)
+func _bounds(points: PackedVector2Array) -> Rect2:
+    var min_x := INF
+    var max_x := -INF
+    var min_y := INF
+    var max_y := -INF
+    for point in points:
+        min_x = minf(min_x, point.x)
+        max_x = maxf(max_x, point.x)
+        min_y = minf(min_y, point.y)
+        max_y = maxf(max_y, point.y)
+    return Rect2(Vector2(min_x, min_y), Vector2(max_x - min_x, max_y - min_y))
 
 func _label(text: String, label_position: Vector3, size: int, color: Color) -> void:
     var label := Label3D.new()
     label.text = text
     label.font_size = size
-    label.pixel_size = 0.35
+    label.pixel_size = 0.5
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     label.no_depth_test = true
     label.modulate = color
@@ -539,5 +300,3 @@ func _material(color: Color, roughness: float) -> StandardMaterial3D:
     material.roughness = roughness
     materials[key] = material
     return material
-
-

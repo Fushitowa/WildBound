@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
-@export var walk_speed: float = 105.0
-@export var sprint_speed: float = 175.0
+@export var walk_speed: float = 55.0
+@export var sprint_speed: float = 95.0
 @export var acceleration: float = 720.0
 @export var turn_speed: float = 9.0
 @export var respawn_position := Vector3(-430.0, 1.0, 220.0)
