@@ -27,9 +27,9 @@ The startup scene is `world/scenes/wildbound_world.tscn`. Its script builds a pr
 
 The authored map contains connected road ribbons, a river and crossings, simple buildings, limited building collision, wrecked vehicles, rubble, barrels, trees, grass, fog, and a late-afternoon directional light. The authored map is scaled up by 2.5 in the world builder. This is a large blockout, not a measured real-world map.
 
-A male survivor is generated from modular primitive meshes in a visual root that can later be replaced by a rigged character scene. The current model has field clothing, vest, backpack, boots, and gloves, plus a capsule collider, gravity, camera-relative movement, turning, sprinting, and an R-key respawn. It has no skeletal animations yet. The camera follows the player and supports Q/E rotation and mouse-wheel zoom. A dedicated survival component owns health, hunger, thirst, stamina, configurable drain/damage/regen rates, and death state. The HUD's four survival bars update from component signals and show current values; the hotbar remains a visual mockup without inventory gameplay.
+A male survivor is generated from modular procedural meshes with layered clothing, field vest, utility belt, backpack, gloves, and boots. A `Skeleton3D` provides a humanoid bone hierarchy; arms and legs are bone-attached and driven by smoothed procedural poses. This is an animation-ready prototype rig, not a production skinned character: the geometry has no skin weights, authored animation clips, or imported character textures. A real rigged model is still needed for natural joint deformation and detailed animation. The player also has a capsule collider, gravity, camera-relative movement, turning, stamina-based sprinting, jumping, and R-key respawn. A dedicated survival component owns health, hunger, thirst, stamina, configurable drain/damage/regen rates, and death state. The HUD's four survival bars update from component signals and show current values; the hotbar remains a visual mockup without inventory gameplay.
 
-The survivor's controls are configured in Godot's Input Map: WASD/arrows, Shift sprint, Space jump, and Q/E camera rotation. Walking and sprint speeds default to 8.0 and 15.0 world units/second. Jumping uses exported gravity-driven velocity, coyote time, and input buffering. Procedural limb pose states cover idle, walking, sprinting, jump start/ascent/fall, landing, and death; there are no skeletal animation assets.
+The survivor's controls are configured in Godot's Input Map: WASD/arrows, Shift sprint, Space jump, and Q/E camera rotation. Walking and sprint speeds default to 8.0 and 15.0 world units/second. Jumping uses exported gravity-driven velocity, coyote time, and input buffering. Rig-driven procedural pose states cover idle breathing, walking, sprinting, jump start/ascent/fall, landing, and death. No authored animation clips or skin-weighted character model are present.
 
 The authored map retains seven regions and includes a connected abandoned city core built by `world/scripts/urban_city_builder.gd`: downtown, residential, commercial, hospital, industrial, and civic districts connect through an urban street grid. Building shells, garages, major vehicles, containers, and tanks have collision. Windows, ivy, and urban canopies are MultiMesh-batched. City buildings currently have exterior shells only; interiors and functional world interactions remain future work.
 
@@ -39,6 +39,7 @@ Seeded wilderness chunks stream around the player. Chunk coordinates determine t
 
 - **WASD or arrow keys:** Move relative to the camera
 - **Shift:** Sprint
+- **Space:** Jump (grounded, with a short input buffer and coyote window)
 - **Q / E:** Rotate the camera
 - **Mouse wheel:** Zoom
 - **R:** Respawn at the authored start point; falling below the world also triggers respawn
@@ -52,14 +53,14 @@ world/
   scenes/wildbound_world.tscn       Main playable scene
   scripts/
     wildbound_world.gd              Creates the authored blockout and connects survival HUD/death UI
-    player_survivor.gd              Survivor movement, primitive visuals, collision, respawn
+    player_survivor.gd              Survivor movement, procedural humanoid skeleton/visuals, collision, respawn
     survival/
       survival_component.gd         Health, hunger, thirst, stamina, and death state
     top_down_camera.gd              Follow, zoom, and rotation camera
     procedural_world.gd             Deterministic streamed wilderness chunks and foliage
   tests/
     survival/survival_smoke_test.tscn  Core stat and stamina regression checks
-    stability/world_stability_test.tscn  World, HUD, chunk, respawn, and zoom integration checks
+    stability/world_stability_test.tscn  World, rig, movement, jump, HUD, chunk, respawn, and zoom checks
   docs/PROCEDURAL_WORLD.md          Chunk behavior and limitations
 Unreal/Wildbound/                   Separate earlier UE5 architecture scaffold, not active Godot gameplay
 ```
@@ -67,6 +68,7 @@ Unreal/Wildbound/                   Separate earlier UE5 architecture scaffold, 
 ## Engineering notes and current limitations
 
 - The project is early-stage and primarily procedural blockout code. It has no production character, environment, animation, sound, or UI assets.
+- The survivor now has a real `Skeleton3D` hierarchy and bone-attached limb geometry. Bone poses are procedurally blended by gameplay state; no imported rigged model, skin weights, authored clips, texture set, footsteps, or animation state machine resource exists yet. Do not describe this as a production character or finished skeletal animation set.
 - The 2.5 world scale and `top_level` player/camera/chunk nodes are deliberate parts of the current setup. Inspect coordinate spaces before changing or removing them.
 - Authored road ribbons and environmental props are visual meshes. Not every road, vehicle, prop, or river section has gameplay collision.
 - Most building interiors are visual blockouts. The hotbar does not represent live inventory gameplay; the four survival bars are connected to live values.
@@ -81,6 +83,8 @@ The project has been launched with Godot 4.5.1 in editor/headless mode. A real G
 The Phase 1 survival smoke scene passes checks for initial values, clamping, damage, healing, need drain, starvation/dehydration damage, stamina consumption/regeneration/exhaustion, and the death signal/reset. Godot 4.5.1 headless startup of the main scene exits with code 0 and no script parse errors, but emits renderer/object teardown warnings when `--quit-after` closes the still-running world.
 
 The stability update also corrected missing CanvasLayer parenting for the survival panel and hotbar, which made both invisible in the running game. The updated world integration scene now checks that both are attached and that values are visible. Graphical startup confirmed the map and HUD render; headless integration tests cover death/fall respawn and smooth zoom. Held-key graphical movement was not manually verified in this pass.
+
+The character upgrade added a humanoid `Skeleton3D`, BoneAttachment3D limb visuals, smoothed bone-pose gait/jump/death states, and extra clothing details. Godot 4.5.1 headless integration checks passed for bone hierarchy/attachments, walking bone motion, movement at the configured 8.0/15.0 speeds, sprint stamina use, jump/landing, death/respawn, and camera controls. The test uses simulated Input Map actions; manual keyboard play and collision traversal are not verified. The visual remains procedural low-poly geometry without skin weights or authored animation clips.
 
 ## Suggested next development steps
 

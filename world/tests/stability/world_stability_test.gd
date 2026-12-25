@@ -48,6 +48,10 @@ func _run_checks() -> void:
 	if visual_root != null:
 		character_meshes = visual_root.find_children("*", "MeshInstance3D", true, false)
 	_expect(character_meshes.size() >= 20, "Survivor has a complete modular 3D mesh")
+	var skeleton := player.get_node_or_null("SurvivorVisual/SurvivorSkeleton") as Skeleton3D
+	_expect(skeleton != null and skeleton.get_bone_count() >= 18, "Survivor has a humanoid Skeleton3D hierarchy")
+	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftArmAttachment") is BoneAttachment3D, "Animated arm geometry is attached to the rig")
+	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/RightLegAttachment") is BoneAttachment3D, "Animated leg geometry is attached to the rig")
 	_expect(player.scale.is_equal_approx(Vector3.ONE * 0.8), "Survivor uses a readable world scale")
 	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Player starts at its configured spawn position")
 	_expect(camera.get("follow_target") == player, "Camera targets the active player")
@@ -72,7 +76,8 @@ func _run_checks() -> void:
 	_expect(walked_distance > 1.0, "Input Map forward action moves the survivor")
 	_expect(walked_speed >= 7.4 and walked_speed <= 8.6, "Walking reaches its tuned speed")
 	_expect(player.get("animation_state") == &"walking", "Walking selects its procedural animation state")
-	_expect(player.get_node_or_null("SurvivorVisual/LeftLegPivot") is Node3D and player.get_node_or_null("SurvivorVisual/RightArmPivot") is Node3D, "Character has separate animated limb pivots")
+	var left_leg_bone := skeleton.find_bone("LeftUpperLeg") if skeleton != null else -1
+	_expect(left_leg_bone >= 0 and not skeleton.get_bone_pose_rotation(left_leg_bone).is_equal_approx(Quaternion.IDENTITY), "Walking drives the humanoid leg bone pose")
 	var right_start := player.global_position
 	Input.action_press("move_right")
 	for frame in range(30):

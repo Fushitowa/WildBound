@@ -16,13 +16,11 @@ var camera_rig: Camera3D
 var survival: Node
 var gravity: float = float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 var visual_root: Node3D
+var skeleton: Skeleton3D
 var visual_materials: Dictionary = {}
 var is_dead: bool = false
 var animation_state: StringName = &"idle"
-var left_arm_pivot: Node3D
-var right_arm_pivot: Node3D
-var left_leg_pivot: Node3D
-var right_leg_pivot: Node3D
+var _bone_indices: Dictionary = {}
 var _coyote_time_left: float = 0.0
 var _jump_buffer_left: float = 0.0
 var _jump_start_left: float = 0.0
@@ -173,6 +171,7 @@ func _build_survivor_visual() -> void:
     visual_root = Node3D.new()
     visual_root.name = "SurvivorVisual"
     add_child(visual_root)
+    _build_humanoid_skeleton()
 
     var jacket := Color(0.19, 0.25, 0.22)
     var jacket_trim := Color(0.27, 0.32, 0.27)
@@ -184,8 +183,9 @@ func _build_survivor_visual() -> void:
     var pack := Color(0.31, 0.28, 0.19)
     var cloth_dark := Color(0.13, 0.15, 0.14)
 
-    # This container is the visual replacement point for a future rigged character scene.
+    # Bone-attached limb geometry uses this rig; a skinned production mesh can replace it later.
     _capsule("Jacket", 2.55, 11.0, Vector3(0.0, 10.1, 0.0), jacket)
+    _capsule("Shirt", 1.70, 8.8, Vector3(0.0, 10.1, -0.10), Color(0.31, 0.34, 0.30))
     _box("FieldVest", Vector3(4.25, 7.2, 1.05), Vector3(0.0, 10.2, -1.65), vest)
     _box("VestStrapLeft", Vector3(0.62, 6.8, 0.4), Vector3(-1.45, 10.3, -2.2), vest.lightened(0.09))
     _box("VestStrapRight", Vector3(0.62, 6.8, 0.4), Vector3(1.45, 10.3, -2.2), vest.lightened(0.09))
@@ -193,34 +193,65 @@ func _build_survivor_visual() -> void:
     _capsule("Neck", 0.9, 1.8, Vector3(0.0, 15.8, 0.0), skin)
     _sphere("Head", 1.95, Vector3(0.0, 18.25, 0.0), skin)
     _sphere("Hair", 1.98, Vector3(0.0, 19.55, 0.30), hair)
+    _sphere("EarLeft", 0.38, Vector3(-1.75, 18.2, 0.0), skin)
+    _sphere("EarRight", 0.38, Vector3(1.75, 18.2, 0.0), skin)
+    _box("Nose", Vector3(0.55, 0.75, 0.8), Vector3(0.0, 18.0, -1.85), skin)
     _box("Scarf", Vector3(3.8, 1.2, 2.5), Vector3(0.0, 15.2, -0.2), Color(0.40, 0.19, 0.13))
 
     for side in [-1.0, 1.0]:
-        var arm_pivot := Node3D.new()
-        arm_pivot.name = "LeftArmPivot" if side < 0.0 else "RightArmPivot"
-        arm_pivot.position = Vector3(side * 3.05, 14.0, 0.0)
-        visual_root.add_child(arm_pivot)
-        _capsule("Sleeve", 1.15, 8.2, Vector3(0.0, -3.3, 0.0), jacket_trim, Vector3(0.0, 0.0, side * -0.16), arm_pivot)
-        _sphere("Glove", 0.95, Vector3(side * 0.5, -7.75, -0.12), cloth_dark, arm_pivot)
+        var side_name := "Left" if side < 0.0 else "Right"
+        var arm_attachment := _create_bone_attachment(side_name + "ArmAttachment", side_name + "UpperArm")
+        _capsule("Sleeve", 1.15, 8.2, Vector3(0.0, -3.3, 0.0), jacket_trim, Vector3(0.0, 0.0, side * -0.16), arm_attachment)
+        _box("JacketCuff", Vector3(2.25, 1.15, 2.0), Vector3(0.0, -6.6, 0.0), jacket, arm_attachment)
+        _sphere("Glove", 0.95, Vector3(side * 0.5, -7.75, -0.12), cloth_dark, arm_attachment)
 
-        var leg_pivot := Node3D.new()
-        leg_pivot.name = "LeftLegPivot" if side < 0.0 else "RightLegPivot"
-        leg_pivot.position = Vector3(side * 1.25, 7.5, 0.12)
-        visual_root.add_child(leg_pivot)
-        _capsule("TrouserLeg", 1.25, 8.0, Vector3(0.0, -3.25, 0.0), trousers, Vector3.ZERO, leg_pivot)
-        _box("Boot", Vector3(2.4, 1.8, 4.1), Vector3(0.0, -6.4, -0.65), boots, leg_pivot)
-
-        if side < 0.0:
-            left_arm_pivot = arm_pivot
-            left_leg_pivot = leg_pivot
-        else:
-            right_arm_pivot = arm_pivot
-            right_leg_pivot = leg_pivot
+        var leg_attachment := _create_bone_attachment(side_name + "LegAttachment", side_name + "UpperLeg")
+        _capsule("TrouserLeg", 1.25, 8.0, Vector3(0.0, -3.25, 0.0), trousers, Vector3.ZERO, leg_attachment)
+        _box("Boot", Vector3(2.4, 1.8, 4.1), Vector3(0.0, -6.4, -0.65), boots, leg_attachment)
+        _box("BootSole", Vector3(2.5, 0.65, 4.25), Vector3(0.0, -7.25, -0.65), cloth_dark, leg_attachment)
 
     _box("Backpack", Vector3(4.9, 6.9, 3.0), Vector3(0.0, 10.5, 2.85), pack)
     _box("PackTopFlap", Vector3(5.1, 1.3, 3.2), Vector3(0.0, 14.5, 2.85), pack.lightened(0.1))
     _box("Belt", Vector3(5.0, 1.0, 3.1), Vector3(0.0, 6.55, 0.0), cloth_dark)
     _box("UtilityPouch", Vector3(1.55, 2.1, 1.35), Vector3(-2.65, 6.7, -0.7), pack.darkened(0.08))
+    _box("BeltBuckle", Vector3(1.1, 1.0, 0.35), Vector3(0.0, 6.55, -1.65), Color(0.47, 0.40, 0.25))
+    _box("BackpackSidePouchLeft", Vector3(1.55, 2.65, 2.0), Vector3(-2.85, 9.0, 2.7), pack.darkened(0.1))
+    _box("BackpackSidePouchRight", Vector3(1.55, 2.65, 2.0), Vector3(2.85, 9.0, 2.7), pack.darkened(0.1))
+
+func _build_humanoid_skeleton() -> void:
+    skeleton = Skeleton3D.new()
+    skeleton.name = "SurvivorSkeleton"
+    visual_root.add_child(skeleton)
+
+    var root_bone := _add_bone("Root", -1, Vector3.ZERO)
+    var pelvis := _add_bone("Pelvis", root_bone, Vector3(0.0, 7.5, 0.0))
+    var spine := _add_bone("Spine", pelvis, Vector3(0.0, 3.0, 0.0))
+    var chest := _add_bone("Chest", spine, Vector3(0.0, 1.5, 0.0))
+    var neck := _add_bone("Neck", chest, Vector3(0.0, 3.8, 0.0))
+    _add_bone("Head", neck, Vector3(0.0, 2.4, 0.0))
+
+    for side in [-1.0, 1.0]:
+        var side_name := "Left" if side < 0.0 else "Right"
+        var upper_arm := _add_bone(side_name + "UpperArm", chest, Vector3(side * 3.05, 2.0, 0.0))
+        var lower_arm := _add_bone(side_name + "LowerArm", upper_arm, Vector3(0.0, -4.0, 0.0))
+        _add_bone(side_name + "Hand", lower_arm, Vector3(0.0, -3.5, -0.12))
+        var upper_leg := _add_bone(side_name + "UpperLeg", pelvis, Vector3(side * 1.25, 0.0, 0.12))
+        var lower_leg := _add_bone(side_name + "LowerLeg", upper_leg, Vector3(0.0, -3.25, 0.0))
+        _add_bone(side_name + "Foot", lower_leg, Vector3(0.0, -3.25, -0.65))
+
+func _add_bone(bone_name: String, parent_index: int, local_position: Vector3) -> int:
+    var bone_index := skeleton.add_bone(bone_name)
+    skeleton.set_bone_parent(bone_index, parent_index)
+    skeleton.set_bone_rest(bone_index, Transform3D(Basis.IDENTITY, local_position))
+    _bone_indices[bone_name] = bone_index
+    return bone_index
+
+func _create_bone_attachment(attachment_name: String, bone_name: String) -> BoneAttachment3D:
+    var attachment := BoneAttachment3D.new()
+    attachment.name = attachment_name
+    attachment.bone_name = bone_name
+    skeleton.add_child(attachment)
+    return attachment
 
 func _update_animation_state(grounded: bool) -> void:
     var next_state: StringName
@@ -248,9 +279,7 @@ func _set_animation_state(next_state: StringName) -> void:
     animation_state_changed.emit(animation_state)
 
 func _animate_limbs(delta: float, grounded: bool, horizontal_speed: float, sprinting: bool) -> void:
-    if not is_instance_valid(left_arm_pivot) or not is_instance_valid(right_arm_pivot):
-        return
-    if not is_instance_valid(left_leg_pivot) or not is_instance_valid(right_leg_pivot):
+    if not is_instance_valid(skeleton):
         return
 
     var left_arm_target := 0.0
@@ -293,10 +322,20 @@ func _animate_limbs(delta: float, grounded: bool, horizontal_speed: float, sprin
         right_arm_target = -left_arm_target
 
     var blend := 1.0 - exp(-14.0 * delta)
-    left_arm_pivot.rotation.x = lerpf(left_arm_pivot.rotation.x, left_arm_target, blend)
-    right_arm_pivot.rotation.x = lerpf(right_arm_pivot.rotation.x, right_arm_target, blend)
-    left_leg_pivot.rotation.x = lerpf(left_leg_pivot.rotation.x, left_leg_target, blend)
-    right_leg_pivot.rotation.x = lerpf(right_leg_pivot.rotation.x, right_leg_target, blend)
+    _blend_bone_rotation("LeftUpperArm", left_arm_target, blend)
+    _blend_bone_rotation("RightUpperArm", right_arm_target, blend)
+    _blend_bone_rotation("LeftUpperLeg", left_leg_target, blend)
+    _blend_bone_rotation("RightUpperLeg", right_leg_target, blend)
+    var breathing := sin(_idle_phase * 1.3) * 0.012 if animation_state == &"idle" else 0.0
+    _blend_bone_rotation("Chest", breathing, blend)
+
+func _blend_bone_rotation(bone_name: String, target_angle: float, weight: float) -> void:
+    var bone_index := int(_bone_indices.get(bone_name, -1))
+    if bone_index < 0:
+        return
+    var current_rotation := skeleton.get_bone_pose_rotation(bone_index)
+    var target_rotation := Quaternion(Vector3.RIGHT, target_angle)
+    skeleton.set_bone_pose_rotation(bone_index, current_rotation.slerp(target_rotation, weight))
 
 func _capsule(label: String, radius: float, height: float, at: Vector3, color: Color, tilt: Vector3 = Vector3.ZERO, parent: Node3D = null) -> void:
     var mesh_instance := MeshInstance3D.new()
