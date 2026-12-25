@@ -51,13 +51,101 @@ func _run_checks() -> void:
 	_expect(player.scale.is_equal_approx(Vector3.ONE * 0.8), "Survivor uses a readable world scale")
 	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Player starts at its configured spawn position")
 	_expect(camera.get("follow_target") == player, "Camera targets the active player")
+	_expect(InputMap.has_action("jump") and not InputMap.action_get_events("jump").is_empty(), "Jump is configured in the project Input Map")
+	_expect(InputMap.has_action("camera_rotate_left") and InputMap.has_action("camera_rotate_right"), "Camera rotation uses Input Map actions")
 	var collision := player.get_node_or_null("PlayerCollider") as CollisionShape3D
 	_expect(collision != null and collision.shape is CapsuleShape3D, "Player has a capsule collider")
-	for frame in range(6):
+	for frame in range(10):
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "Player settles onto the starting ground")
-
 	var survival: Node = player.get_node("SurvivalComponent")
+	for frame in range(12):
+		await get_tree().physics_frame
+	_expect(player.get("animation_state") == &"idle", "Grounded survivor begins in idle animation state")
+	var walk_start := player.global_position
+	Input.action_press("move_forward")
+	for frame in range(30):
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	var walked_distance := Vector2(player.global_position.x - walk_start.x, player.global_position.z - walk_start.z).length()
+	var walked_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_expect(walked_distance > 1.0, "Input Map forward action moves the survivor")
+	_expect(walked_speed >= 4.2 and walked_speed <= 5.4, "Walking reaches its tuned speed")
+	_expect(player.get("animation_state") == &"walking", "Walking selects its procedural animation state")
+	_expect(player.get_node_or_null("SurvivorVisual/LeftLegPivot") is Node3D and player.get_node_or_null("SurvivorVisual/RightArmPivot") is Node3D, "Character has separate animated limb pivots")
+	var right_start := player.global_position
+	Input.action_press("move_right")
+	for frame in range(30):
+		await get_tree().physics_frame
+	Input.action_release("move_right")
+	_expect(player.global_position.x > right_start.x + 1.0, "Right movement action travels across the world")
+	var back_start := player.global_position
+	Input.action_press("move_back")
+	for frame in range(30):
+		await get_tree().physics_frame
+	Input.action_release("move_back")
+	_expect(player.global_position.z > back_start.z + 1.0, "Backward movement action travels across the world")
+	var left_start := player.global_position
+	Input.action_press("move_left")
+	for frame in range(30):
+		await get_tree().physics_frame
+	Input.action_release("move_left")
+	_expect(player.global_position.x < left_start.x - 1.0, "Left movement action travels across the world")
+
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	for frame in range(20):
+		await get_tree().physics_frame
+	var sprint_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var stamina_after_sprint := float(survival.get("stamina"))
+	_expect(sprint_speed > walked_speed + 2.0, "Holding sprint raises movement speed")
+	_expect(stamina_after_sprint < 100.0, "Movement sprint consumes survival stamina")
+	_expect(player.get("animation_state") == &"sprinting", "Sprinting selects its procedural animation state")
+	Input.action_release("sprint")
+	for frame in range(30):
+		await get_tree().physics_frame
+	_expect(absf(Vector2(player.velocity.x, player.velocity.z).length() - float(player.get("walk_speed"))) < 0.5, "Releasing sprint returns to walking speed")
+	Input.action_release("move_forward")
+	Input.action_press("move_forward")
+	Input.action_press("move_right")
+	for frame in range(30):
+		await get_tree().physics_frame
+	var diagonal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_expect(absf(diagonal_speed - float(player.get("walk_speed"))) < 0.5, "Diagonal input is normalized to walking speed")
+	Input.action_release("move_forward")
+	Input.action_release("move_right")
+	for frame in range(35):
+		await get_tree().physics_frame
+	var jump_origin_y := player.global_position.y
+	var jump_event := InputEventAction.new()
+	jump_event.action = "jump"
+	jump_event.pressed = true
+	player.call("_unhandled_input", jump_event)
+	_expect(float(player.get("_jump_buffer_left")) > 0.0, "Mapped Space input reaches the player's jump buffer")
+	player.call("_physics_process", 1.0 / 60.0)
+	_expect(player.velocity.y > 8.0, "Space action applies grounded jump velocity")
+	_expect(player.get("animation_state") == &"jump_start", "Jump selects the jump-start animation state")
+	for frame in range(10):
+		await get_tree().physics_frame
+	_expect(player.global_position.y > jump_origin_y + 0.5, "Jump rises under gravity-driven physics")
+	_expect(player.get("animation_state") == &"jump_ascending", "Upward motion selects the jump-ascending state")
+	var falling_velocity_before_repress := player.velocity.y
+	var vertical_before_air_press := player.velocity.y
+	player.call("queue_jump")
+	await get_tree().physics_frame
+	_expect(player.velocity.y < falling_velocity_before_repress and player.velocity.y < vertical_before_air_press, "Airborne jump press cannot reset vertical velocity")
+	var landed := false
+	var observed_falling := false
+	for frame in range(120):
+		await get_tree().physics_frame
+		observed_falling = observed_falling or player.get("animation_state") == &"jump_falling"
+		if player.is_on_floor():
+			landed = true
+			break
+	_expect(observed_falling, "Downward motion selects the jump-falling state")
+	_expect(landed, "Jump lands back on the starting ground")
+	_expect(player.get("animation_state") == &"landing", "Ground contact selects the landing recovery state")
+
 	var stat_widgets: Dictionary = world.get("stat_widgets")
 	_expect(stat_widgets.size() == 4, "HUD registers all four survival bars")
 	_expect(survival.get_signal_connection_list("stat_changed").size() == 1, "HUD has one stat signal connection")
@@ -99,8 +187,10 @@ func _run_checks() -> void:
 	player.velocity = Vector3(100.0, 0.0, 0.0)
 	player.call("_physics_process", 0.1)
 	_expect(player.global_position.is_equal_approx(dead_position) and player.velocity.is_zero_approx(), "Dead player physics does not move the character")
+	_expect(player.get("animation_state") == &"dead", "Dead state selects the death pose")
 	player.call("respawn_after_death")
 	_expect(not bool(player.get("is_dead")), "Player leaves the death state on respawn")
+	_expect(player.get("animation_state") == &"idle", "Respawn resets the character animation state")
 	_expect(not death_overlay.visible, "Respawn hides the death interface")
 	_expect(is_equal_approx(float(survival.get("health")), 100.0), "Death respawn restores health")
 	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Death respawn restores authored position")
@@ -112,6 +202,11 @@ func _run_checks() -> void:
 	_expect(is_equal_approx(float(survival.get("hunger")), 42.0), "Ordinary fall respawn preserves survival stats")
 
 	var start_distance := float(camera.get("distance"))
+	var start_yaw := float(camera.get("yaw"))
+	Input.action_press("camera_rotate_left")
+	camera.call("_process", 0.2)
+	Input.action_release("camera_rotate_left")
+	_expect(float(camera.get("yaw")) < start_yaw, "Mapped camera-left input rotates the camera")
 	var zoom_event := InputEventMouseButton.new()
 	zoom_event.button_index = MOUSE_BUTTON_WHEEL_UP
 	zoom_event.pressed = true

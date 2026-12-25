@@ -33,9 +33,9 @@ func _process(delta: float) -> void:
 
     distance = lerpf(distance, target_distance, 1.0 - exp(-zoom_smoothing * delta))
 
-    if Input.is_key_pressed(KEY_Q):
+    if Input.is_action_pressed("camera_rotate_left"):
         yaw -= delta * 0.65
-    if Input.is_key_pressed(KEY_E):
+    if Input.is_action_pressed("camera_rotate_right"):
         yaw += delta * 0.65
     _update_transform()
 

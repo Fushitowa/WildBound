@@ -223,7 +223,7 @@ func _create_camera() -> void:
 	camera.min_distance = 180.0
 	camera.max_distance = 4200.0
 	# Keep the survivor large enough to read immediately while retaining a useful view of the road.
-	camera.distance = 320.0
+	camera.distance = 220.0
 	camera.zoom_speed = 120.0
 	camera.top_down_angle = 58.0
 	camera.follow_smoothing = 8.0
@@ -302,9 +302,9 @@ func _create_hud() -> void:
 		slots.add_child(slot)
 
 	var controls := Label.new()
-	controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
+	controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  SPACE JUMP  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
 	controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	controls.offset_left = -430
+	controls.offset_left = -650
 	controls.offset_top = 20
 	controls.offset_right = -20
 	controls.offset_bottom = 46
