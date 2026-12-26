@@ -3,12 +3,13 @@ extends CharacterBody3D
 signal died
 signal respawned_from_death
 
-@export_range(1.0, 20.0, 0.1) var walk_speed: float = 10.0
-@export_range(2.0, 24.0, 0.1) var sprint_speed: float = 19.0
+@export_range(1.0, 30.0, 0.1) var walk_speed: float = 20.0
+@export_range(2.0, 40.0, 0.1) var sprint_speed: float = 35.0
 @export_range(10.0, 80.0, 1.0) var acceleration: float = 48.0
 @export var turn_speed: float = 9.0
-@export_range(3.0, 16.0, 0.1) var jump_velocity: float = 9.0
+@export_range(3.0, 30.0, 0.1) var jump_velocity: float = 25.0
 @export_range(1.0, 2.5, 0.05) var descent_gravity_multiplier: float = 1.6
+@export_range(5.0, 100.0, 1.0) var max_fall_speed: float = 40.0
 @export_range(0.0, 0.3, 0.01) var coyote_time: float = 0.12
 @export_range(0.0, 0.3, 0.01) var jump_buffer_time: float = 0.12
 @export var respawn_position := Vector3(-1075.0, 0.05, 550.0)
@@ -101,6 +102,8 @@ func _physics_process(delta: float) -> void:
         if velocity.y < 0.0:
             applied_gravity *= descent_gravity_multiplier
         velocity.y -= applied_gravity * delta
+        if velocity.y < 0.0:
+            velocity.y = maxf(velocity.y, -max_fall_speed)
     elif velocity.y < 0.0:
         velocity.y = 0.0
 

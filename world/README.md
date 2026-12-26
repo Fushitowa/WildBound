@@ -12,7 +12,7 @@ The authored map contains seven connected regions and a procedural abandoned cit
 
 The residential sample pickup is a drivable `VehicleBody3D` with four `VehicleWheel3D` suspension wheels and interior cabin details. Press **F** nearby to enter or exit, use **WASD or arrows** to drive and steer, and press **Space** to brake. Other abandoned cars remain static scenery; damage, fuel, persistence, and a driving camera are not implemented. Loose rubble and some decorative props remain visual-only.
 
-The world keeps its deliberate 2.5 scale and continuous authored ground. Seeded wilderness chunks stream outside that footprint. The survivor uses the independent elevated third-person camera, WASD/arrows, Shift sprint, Space jump, Q/E camera orbit, mouse-wheel zoom, F vehicle enter/exit, and R respawn. Walk and sprint speeds are 10.0 and 19.0 world units per second. The character and environment remain procedural blockout art rather than final realistic assets.
+The world keeps its deliberate 2.5 scale and continuous authored ground. Seeded wilderness chunks stream outside that footprint. The survivor uses the independent elevated third-person camera, WASD/arrows, Shift sprint, Space jump, Q/E camera orbit, mouse-wheel zoom, F vehicle enter/exit, and R respawn. Walk and sprint speeds are 20.0 and 35.0 world units per second, jump launches at 25.0 units per second, and downward speed is capped at 40.0 units per second with faster descent gravity. The character and environment remain procedural blockout art rather than final realistic assets.
 
 Run focused checks with:
 

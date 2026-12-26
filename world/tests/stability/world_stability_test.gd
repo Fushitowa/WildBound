@@ -150,8 +150,10 @@ func _run_checks() -> void:
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "Player settles onto the starting ground")
 	_expect(_lowest_visual_world_y(visual_root) >= 0.0, "Survivor boots remain above the ground instead of clipping through it")
-	_expect(is_equal_approx(float(player.get("walk_speed")), 10.0), "Walking speed remains tuned to 10.0")
-	_expect(is_equal_approx(float(player.get("sprint_speed")), 19.0), "Sprint speed remains tuned to 19.0")
+	_expect(is_equal_approx(float(player.get("walk_speed")), 20.0), "Walking speed remains tuned to 20.0")
+	_expect(is_equal_approx(float(player.get("sprint_speed")), 35.0), "Sprint speed remains tuned to 35.0")
+	_expect(is_equal_approx(float(player.get("jump_velocity")), 25.0), "Jump launch speed remains tuned to 25.0")
+	_expect(is_equal_approx(float(player.get("max_fall_speed")), 40.0), "Terminal fall speed remains capped at 40.0")
 	var survival: Node = player.get_node("SurvivalComponent")
 	for frame in range(12):
 		await get_tree().physics_frame
@@ -164,7 +166,7 @@ func _run_checks() -> void:
 	var walked_distance := Vector2(player.global_position.x - walk_start.x, player.global_position.z - walk_start.z).length()
 	var walked_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	_expect(walked_distance > 1.0, "Input Map forward action moves the survivor")
-	_expect(walked_speed >= 9.4 and walked_speed <= 10.6, "Walking reaches its tuned speed")
+	_expect(walked_speed >= 19.4 and walked_speed <= 20.6, "Walking reaches its tuned speed")
 	_expect(_lowest_visual_world_y(visual_root) >= 0.0, "Walking gait keeps the boot soles clear of the floor")
 	_expect(player.get("animation_state") == &"walking", "Walking selects its procedural animation state")
 	var left_leg_bone := skeleton.find_bone("LeftUpperLeg") if skeleton != null else -1
@@ -190,11 +192,11 @@ func _run_checks() -> void:
 
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
-	for frame in range(30):
+	for frame in range(50):
 		await get_tree().physics_frame
 	var sprint_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var stamina_after_sprint := float(survival.get("stamina"))
-	_expect(sprint_speed >= 18.0 and sprint_speed <= 19.6, "Sprint reaches its tuned speed")
+	_expect(sprint_speed >= 34.0 and sprint_speed <= 35.6, "Sprint reaches its tuned speed")
 	_expect(_lowest_visual_world_y(visual_root) >= 0.0, "Sprint gait keeps the boot soles clear of the floor")
 	_expect(stamina_after_sprint < 100.0, "Movement sprint consumes survival stamina")
 	_expect(player.get("animation_state") == &"sprinting", "Sprinting selects its procedural animation state")
@@ -220,7 +222,7 @@ func _run_checks() -> void:
 	player.call("_unhandled_input", jump_event)
 	_expect(float(player.get("_jump_buffer_left")) > 0.0, "Mapped Space input reaches the player's jump buffer")
 	player.call("_physics_process", 1.0 / 60.0)
-	_expect(player.velocity.y > 8.0, "Space action applies grounded jump velocity")
+	_expect(player.velocity.y > 24.0, "Space action applies grounded jump velocity")
 	_expect(player.get("animation_state") == &"jump_start", "Jump selects the jump-start animation state")
 	for frame in range(10):
 		await get_tree().physics_frame
@@ -235,7 +237,7 @@ func _run_checks() -> void:
 	var observed_falling := false
 	var fall_started := false
 	var falling_frames := 0
-	for frame in range(120):
+	for frame in range(360):
 		await get_tree().physics_frame
 		if player.get("animation_state") == &"jump_falling":
 			observed_falling = true
@@ -246,9 +248,19 @@ func _run_checks() -> void:
 			landed = true
 			break
 	_expect(observed_falling, "Downward motion selects the jump-falling state")
-	_expect(falling_frames > 0 and falling_frames <= 50, "Descent uses faster gravity and reaches landing promptly")
+	_expect(falling_frames > 0 and falling_frames <= 150, "Descent uses faster gravity and reaches landing promptly")
 	_expect(landed, "Jump lands back on the starting ground")
 	_expect(player.get("animation_state") == &"landing", "Ground contact selects the landing recovery state")
+	player.global_position += Vector3.UP * 100.0
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	player.velocity.y = -42.0
+	player.call("_physics_process", 0.1)
+	_expect(is_equal_approx(player.velocity.y, -40.0), "Downward velocity clamps to the 40.0 unit-per-second terminal speed")
+	player.global_position = player.get("respawn_position")
+	player.velocity = Vector3.ZERO
+	for frame in range(10):
+		await get_tree().physics_frame
 
 	var stat_widgets: Dictionary = world.get("stat_widgets")
 	_expect(stat_widgets.size() == 4, "HUD registers all four survival bars")
