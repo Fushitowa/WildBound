@@ -322,7 +322,7 @@ func _create_hud() -> void:
 		slots.add_child(slot)
 
 	var controls := Label.new()
-	controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  SPACE JUMP  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  R RESPAWN"
+	controls.text = "WASD MOVE  ·  SHIFT SPRINT  ·  SPACE JUMP  ·  Q/E ROTATE  ·  WHEEL ZOOM  ·  F ENTER/EXIT  ·  R RESPAWN"
 	controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	controls.offset_left = -650
 	controls.offset_top = 20

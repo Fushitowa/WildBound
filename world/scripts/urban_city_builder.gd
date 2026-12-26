@@ -104,12 +104,12 @@ func _build_downtown() -> void:
 
 func _build_residential() -> void:
 	var homes: Array[Dictionary] = [
-		{"name":"Maple Street House", "at":Vector3(-416,0,105), "size":Vector3(42,20,34), "color":Color(0.46,0.39,0.31), "floors":2},
-		{"name":"Corner Family Home", "at":Vector3(-380,0,245), "size":Vector3(48,23,38), "color":Color(0.43,0.43,0.37), "floors":2, "ivy":true},
+		{"name":"Maple Street House", "at":Vector3(-416,0,105), "size":Vector3(42,20,34), "color":Color(0.46,0.39,0.31), "floors":2, "interior":true},
+		{"name":"Corner Family Home", "at":Vector3(-380,0,245), "size":Vector3(48,23,38), "color":Color(0.43,0.43,0.37), "floors":2, "ivy":true, "interior":true},
 		{"name":"Riverside Duplex", "at":Vector3(-286,0,245), "size":Vector3(53,27,39), "color":Color(0.39,0.40,0.36), "floors":2},
 		{"name":"Damaged Apartment House", "at":Vector3(-410,0,380), "size":Vector3(60,42,46), "color":Color(0.36,0.38,0.36), "floors":3, "ivy":true},
 		{"name":"North Block Apartments", "at":Vector3(-280,0,380), "size":Vector3(68,48,48), "color":Color(0.40,0.36,0.31), "floors":4},
-		{"name":"Garden District Home", "at":Vector3(-150,0,380), "size":Vector3(46,23,35), "color":Color(0.48,0.42,0.33), "floors":2}
+		{"name":"Garden District Home", "at":Vector3(-150,0,380), "size":Vector3(46,23,35), "color":Color(0.48,0.42,0.33), "floors":2, "interior":true}
 	]
 	for spec in homes:
 		_building(spec)
@@ -204,11 +204,15 @@ func _flush_sample_box_batches() -> void:
 	sample_box_batches.clear()
 
 func _add_sample_car(parent: Node3D, at: Vector3, body_color: Color) -> void:
-	var car := StaticBody3D.new()
+	var car := VehicleBody3D.new()
+	car.set_script(load("res://world/scripts/driveable_pickup.gd"))
 	car.name = "AbandonedSamplePickup"
 	car.add_to_group("world_obstacles")
 	car.add_to_group("world_vehicles")
+	car.add_to_group("drivable_vehicles")
 	car.position = at
+	car.rotation.y = PI * 0.5
+	car.mass = 1800.0
 	var hull := CollisionShape3D.new()
 	var hull_shape := BoxShape3D.new()
 	hull_shape.size = Vector3(31.0, 12.0, 15.0)
@@ -216,12 +220,33 @@ func _add_sample_car(parent: Node3D, at: Vector3, body_color: Color) -> void:
 	hull.position.y = 6.0
 	car.add_child(hull)
 	_add_sample_box(car, "RustyPickupBody", Vector3(31.0, 6.0, 14.0), Vector3(0.0, 4.0, 0.0), body_color, Vector3(0.0, 0.0, -0.025))
-	_add_sample_box(car, "Cabin", Vector3(15.0, 6.0, 12.0), Vector3(-1.0, 9.2, 0.0), Color(0.12, 0.16, 0.16))
+	_add_sample_box(car, "CabinRoof", Vector3(15.0, 1.2, 12.0), Vector3(-1.0, 13.6, 0.0), body_color.darkened(0.18))
+	_add_sample_box(car, "WindshieldFrame", Vector3(1.1, 6.0, 12.0), Vector3(-8.2, 10.0, 0.0), Color(0.16, 0.19, 0.18))
+	_add_sample_box(car, "RearCabinFrame", Vector3(1.0, 6.0, 12.0), Vector3(6.2, 10.0, 0.0), Color(0.16, 0.19, 0.18))
+	_add_sample_box(car, "CabinGlass", Vector3(11.5, 4.3, 0.35), Vector3(-1.0, 10.6, -6.0), Color(0.20, 0.27, 0.27))
+	_add_sample_box(car, "CabinGlass", Vector3(11.5, 4.3, 0.35), Vector3(-1.0, 10.6, 6.0), Color(0.20, 0.27, 0.27))
+	_add_sample_box(car, "Dashboard", Vector3(3.0, 2.2, 10.5), Vector3(-7.0, 7.8, 0.0), Color(0.15, 0.16, 0.14))
+	_add_sample_box(car, "DriverSeat", Vector3(4.0, 5.0, 4.5), Vector3(-1.5, 8.2, -3.4), Color(0.18, 0.16, 0.13))
+	_add_sample_box(car, "PassengerSeat", Vector3(4.0, 5.0, 4.5), Vector3(-1.5, 8.2, 3.4), Color(0.18, 0.16, 0.13))
+	_add_sample_box(car, "SteeringColumn", Vector3(2.7, 1.1, 0.8), Vector3(-4.0, 9.0, -3.2), Color(0.10, 0.11, 0.10))
 	_add_sample_box(car, "PickupBed", Vector3(10.0, 1.0, 11.0), Vector3(9.0, 7.5, 0.0), Color(0.20, 0.20, 0.17))
 	_add_sample_box(car, "FrontBumper", Vector3(1.3, 1.3, 15.5), Vector3(-16.0, 2.4, 0.0), Color(0.23, 0.23, 0.21))
 	_add_sample_box(car, "RearBumper", Vector3(1.2, 1.2, 15.5), Vector3(16.0, 2.4, 0.0), Color(0.23, 0.23, 0.21))
 	for side in [-1.0, 1.0]:
 		for axle_x in [-10.5, 10.5]:
+			var wheel := VehicleWheel3D.new()
+			wheel.name = "PickupWheel"
+			wheel.position = Vector3(side * 6.6, 3.0, axle_x)
+			wheel.wheel_radius = 3.0
+			wheel.wheel_rest_length = 1.4
+			wheel.suspension_travel = 1.2
+			wheel.suspension_stiffness = 24.0
+			wheel.damping_compression = 3.0
+			wheel.damping_relaxation = 4.0
+			wheel.wheel_friction_slip = 2.8
+			wheel.use_as_traction = axle_x > 0.0
+			wheel.use_as_steering = axle_x < 0.0
+			car.add_child(wheel)
 			var tire := MeshInstance3D.new()
 			var tire_mesh := CylinderMesh.new()
 			tire_mesh.top_radius = 3.0
@@ -243,6 +268,15 @@ func _add_sample_car(parent: Node3D, at: Vector3, body_color: Color) -> void:
 			hub.material_override = _material(Color(0.34, 0.32, 0.27), 0.8)
 			car.add_child(hub)
 	_add_sample_box(car, "BrokenTailgate", Vector3(1.0, 6.0, 12.0), Vector3(16.0, 7.0, 0.0), Color(0.24, 0.23, 0.19))
+	var interaction_area := Area3D.new()
+	interaction_area.name = "VehicleInteractionArea"
+	interaction_area.position.y = 7.0
+	var interaction_shape := CollisionShape3D.new()
+	var interaction_box := BoxShape3D.new()
+	interaction_box.size = Vector3(42.0, 18.0, 28.0)
+	interaction_shape.shape = interaction_box
+	interaction_area.add_child(interaction_shape)
+	car.add_child(interaction_area)
 	parent.add_child(car)
 
 func _add_sample_tree(parent: Node3D, at: Vector3, tree_scale: float) -> void:
@@ -304,7 +338,7 @@ func _add_sample_road_wear(parent: Node3D) -> void:
 
 func _build_commercial() -> void:
 	var shops: Array[Dictionary] = [
-		{"name":"County Supermarket", "at":Vector3(-284,0,-84), "size":Vector3(92,31,64), "color":Color(0.43,0.39,0.32), "floors":2, "sign":Color(0.52,0.25,0.17)},
+		{"name":"County Supermarket", "at":Vector3(-284,0,-84), "size":Vector3(92,31,64), "color":Color(0.43,0.39,0.32), "floors":2, "sign":Color(0.52,0.25,0.17), "interior_type":"market"},
 		{"name":"Corner Pharmacy", "at":Vector3(-418,0,-85), "size":Vector3(56,24,42), "color":Color(0.46,0.44,0.38), "floors":2, "sign":Color(0.40,0.48,0.42)},
 		{"name":"Old Diner", "at":Vector3(-145,0,-88), "size":Vector3(56,22,40), "color":Color(0.46,0.35,0.27), "floors":1, "sign":Color(0.53,0.31,0.20)},
 		{"name":"City Market Arcade", "at":Vector3(-414,0,-5), "size":Vector3(78,29,44), "color":Color(0.39,0.40,0.37), "floors":2, "ivy":true},
@@ -319,7 +353,7 @@ func _build_commercial() -> void:
 
 func _build_hospital() -> void:
 	_building({"name":"St. Brigid Regional Hospital", "at":Vector3(-2,0,245), "size":Vector3(112,68,76), "color":Color(0.48,0.47,0.41), "floors":5, "ivy":true, "sign":Color(0.55,0.19,0.16)})
-	_building({"name":"Hospital Outpatient Wing", "at":Vector3(84,0,202), "size":Vector3(58,30,44), "color":Color(0.47,0.46,0.40), "floors":2})
+	_building({"name":"Hospital Outpatient Wing", "at":Vector3(84,0,202), "size":Vector3(58,30,44), "color":Color(0.47,0.46,0.40), "floors":2, "interior_type":"hospital"})
 	_building({"name":"Medical Records Annex", "at":Vector3(82,0,294), "size":Vector3(48,25,36), "color":Color(0.39,0.42,0.40), "floors":2})
 	_add_sign(Vector3(-2, 62, 206), Vector3(42, 9, 1.5), Color(0.55,0.19,0.16), "HOSPITAL")
 	_add_parking_lot(Vector3(-5,0,338), Vector2(164,68))
@@ -401,28 +435,39 @@ func _building(spec: Dictionary) -> void:
 	structure.add_to_group("world_obstacles")
 	structure.set_meta("landmark_name", spec["name"])
 	structure.position = at
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(size.x, height, size.z)
-	shape.shape = box
-	shape.position.y = height * 0.5
-	structure.add_child(shape)
+	var interior_type := str(spec.get("interior_type", "house" if bool(spec.get("interior", false)) else ""))
+	if interior_type == "house":
+		_build_house_interior(structure, at, size, color)
+	elif interior_type != "":
+		_build_public_interior(structure, at, size, color, interior_type)
+	else:
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(size.x, height, size.z)
+		shape.shape = box
+		shape.position.y = height * 0.5
+		structure.add_child(shape)
 	add_child(structure)
-	var shell := MeshInstance3D.new()
-	var shell_mesh := BoxMesh.new()
-	shell_mesh.size = size
-	shell.mesh = shell_mesh
-	shell.position = at + Vector3(0.0, height * 0.5, 0.0)
-	shell.material_override = _material(color, 0.94)
-	add_child(shell)
+	if interior_type == "":
+		var shell := MeshInstance3D.new()
+		var shell_mesh := BoxMesh.new()
+		shell_mesh.size = size
+		shell.mesh = shell_mesh
+		shell.position = at + Vector3(0.0, height * 0.5, 0.0)
+		shell.material_override = _material(color, 0.94)
+		add_child(shell)
 	var roof := MeshInstance3D.new()
+	roof.name = "BuildingRoof"
 	var roof_mesh := BoxMesh.new()
 	roof_mesh.size = Vector3(size.x + 2.0, 2.0, size.z + 2.0)
 	roof.mesh = roof_mesh
 	roof.position = at + Vector3(0.0, height + 1.0, 0.0)
 	roof.material_override = _material(color.darkened(0.25), 0.99)
 	add_child(roof)
-	_add_door(at + Vector3(0.0, minf(height * 0.20, 8.0), -size.z * 0.5 - 0.55), maxf(3.0, size.y * 0.24))
+	if interior_type == "":
+		_add_door(at + Vector3(0.0, minf(height * 0.20, 8.0), -size.z * 0.5 - 0.55), maxf(3.0, size.y * 0.24))
+	else:
+		_add_house_entry_frame(at, size, color)
 	_add_facade_windows(at, size, int(spec.get("floors", maxi(1, floori(height / 13.0)))))
 	if spec.has("sign"):
 		_add_sign(at + Vector3(0.0, height * 0.82, -size.z * 0.5 - 1.1), Vector3(minf(size.x * 0.7, 46.0), 6.0, 1.4), spec["sign"], "")
@@ -433,6 +478,125 @@ func _building(spec: Dictionary) -> void:
 			ivy_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.3, rng.randf_range(3.0, 8.0), 0.55)), at + Vector3(x, y, -size.z * 0.5 - 1.0)))
 	_add_roof_damage(at, size, height)
 	_add_rubble(at + Vector3(size.x * 0.58, 0.0, size.z * 0.42), 4 if height < 45.0 else 8)
+
+func _build_house_interior(structure: StaticBody3D, at: Vector3, size: Vector3, color: Color) -> void:
+	# Maple Street House is a one-story exploration sample with a real doorway and room-scale collision.
+	_add_local_structure_box(structure, "HouseInteriorFloor", Vector3(size.x - 2.0, 0.8, size.z - 2.0), Vector3(0.0, 0.4, 0.0), Color(0.28, 0.26, 0.22), true)
+	var wall_thickness := 1.2
+	var wall_height := size.y
+	var front_z := -size.z * 0.5
+	var door_width := 8.0
+	var side_width := (size.x - door_width) * 0.5
+	_add_local_structure_box(structure, "HouseFrontWallLeft", Vector3(side_width, wall_height, wall_thickness), Vector3(-(door_width + side_width) * 0.5, wall_height * 0.5, front_z), color.darkened(0.12), true)
+	_add_local_structure_box(structure, "HouseFrontWallRight", Vector3(side_width, wall_height, wall_thickness), Vector3((door_width + side_width) * 0.5, wall_height * 0.5, front_z), color.darkened(0.12), true)
+	_add_local_structure_box(structure, "HouseBackWall", Vector3(size.x, wall_height, wall_thickness), Vector3(0.0, wall_height * 0.5, size.z * 0.5), color.darkened(0.12), true)
+	_add_local_structure_box(structure, "HouseLeftWall", Vector3(wall_thickness, wall_height, size.z), Vector3(-size.x * 0.5, wall_height * 0.5, 0.0), color.darkened(0.08), true)
+	_add_local_structure_box(structure, "HouseRightWall", Vector3(wall_thickness, wall_height, size.z), Vector3(size.x * 0.5, wall_height * 0.5, 0.0), color.darkened(0.08), true)
+	# A low partition separates the sleeping area while leaving a broad walk-through.
+	_add_local_structure_box(structure, "BedroomPartitionNorth", Vector3(1.0, 11.0, 8.0), Vector3(4.5, 5.5, 12.0), color.darkened(0.20), true)
+	_add_local_structure_box(structure, "BedroomPartitionSouth", Vector3(1.0, 11.0, 6.0), Vector3(4.5, 5.5, -12.0), color.darkened(0.20), true)
+	_add_furniture(structure, "LivingRoomSofa", Vector3(13.0, 5.0, 5.0), Vector3(-12.0, 2.9, -8.0), Color(0.30, 0.23, 0.18))
+	_add_furniture(structure, "SofaBack", Vector3(13.0, 4.0, 1.2), Vector3(-12.0, 6.8, -10.0), Color(0.25, 0.19, 0.15))
+	_add_furniture(structure, "CoffeeTable", Vector3(8.0, 2.0, 5.0), Vector3(-11.0, 1.8, -1.0), Color(0.27, 0.20, 0.14))
+	_add_furniture(structure, "MediaConsole", Vector3(10.0, 4.0, 2.0), Vector3(-12.0, 2.8, 8.0), Color(0.19, 0.18, 0.15))
+	_add_furniture(structure, "Television", Vector3(7.0, 4.0, 0.7), Vector3(-12.0, 7.0, 7.0), Color(0.07, 0.09, 0.09), false)
+	_add_furniture(structure, "DiningTable", Vector3(9.0, 2.2, 6.0), Vector3(1.0, 2.0, -1.0), Color(0.30, 0.23, 0.16))
+	for chair_offset in [Vector3(-5.5, 0.0, 0.0), Vector3(5.5, 0.0, 0.0), Vector3(0.0, 0.0, -4.5), Vector3(0.0, 0.0, 4.5)]:
+		_add_furniture(structure, "DiningChair", Vector3(2.5, 3.5, 2.5), Vector3(1.0, 1.75, -1.0) + chair_offset, Color(0.24, 0.20, 0.15))
+	_add_furniture(structure, "KitchenCounter", Vector3(11.0, 4.0, 3.0), Vector3(-10.0, 2.8, 12.0), Color(0.32, 0.29, 0.23))
+	_add_furniture(structure, "KitchenCupboards", Vector3(11.0, 5.0, 2.5), Vector3(-10.0, 8.0, 14.0), Color(0.36, 0.32, 0.25))
+	_add_furniture(structure, "AbandonedRefrigerator", Vector3(4.0, 8.0, 4.0), Vector3(-17.0, 4.4, 12.0), Color(0.36, 0.38, 0.34))
+	_add_furniture(structure, "BedroomBedFrame", Vector3(12.0, 2.0, 8.0), Vector3(12.0, 1.5, 9.0), Color(0.25, 0.20, 0.15))
+	_add_furniture(structure, "BedroomMattress", Vector3(11.0, 2.0, 7.0), Vector3(12.0, 3.5, 9.0), Color(0.47, 0.43, 0.35))
+	_add_furniture(structure, "BedroomDresser", Vector3(5.0, 6.0, 3.0), Vector3(17.0, 3.8, -8.0), Color(0.29, 0.23, 0.17))
+	_add_furniture(structure, "BathroomVanity", Vector3(5.0, 4.0, 3.0), Vector3(14.0, 2.8, -14.0), Color(0.38, 0.38, 0.33))
+	_add_furniture(structure, "BathroomToilet", Vector3(3.0, 3.5, 4.0), Vector3(18.0, 2.5, -14.0), Color(0.54, 0.52, 0.45))
+	structure.set_meta("interior_floor_area", size.x * size.z)
+	_register_roof_fade_area(at, size)
+
+func _build_public_interior(structure: StaticBody3D, at: Vector3, size: Vector3, color: Color, interior_type: String) -> void:
+	_add_local_structure_box(structure, "PublicInteriorFloor", Vector3(size.x - 2.0, 0.8, size.z - 2.0), Vector3(0.0, 0.4, 0.0), Color(0.29, 0.28, 0.24), true)
+	var wall_height := size.y
+	var door_width := 10.0
+	var segment_width := (size.x - door_width) * 0.5
+	var front_z := -size.z * 0.5
+	_add_local_structure_box(structure, "InteriorFrontWallLeft", Vector3(segment_width, wall_height, 1.2), Vector3(-(door_width + segment_width) * 0.5, wall_height * 0.5, front_z), color.darkened(0.12), true)
+	_add_local_structure_box(structure, "InteriorFrontWallRight", Vector3(segment_width, wall_height, 1.2), Vector3((door_width + segment_width) * 0.5, wall_height * 0.5, front_z), color.darkened(0.12), true)
+	_add_local_structure_box(structure, "InteriorRearWall", Vector3(size.x, wall_height, 1.2), Vector3(0.0, wall_height * 0.5, size.z * 0.5), color.darkened(0.12), true)
+	_add_local_structure_box(structure, "InteriorLeftWall", Vector3(1.2, wall_height, size.z), Vector3(-size.x * 0.5, wall_height * 0.5, 0.0), color.darkened(0.08), true)
+	_add_local_structure_box(structure, "InteriorRightWall", Vector3(1.2, wall_height, size.z), Vector3(size.x * 0.5, wall_height * 0.5, 0.0), color.darkened(0.08), true)
+	if interior_type == "market":
+		for row in range(3):
+			var shelf_z := -8.0 + float(row) * 13.0
+			for column in range(4):
+				var shelf_x := -30.0 + float(column) * 18.0
+				_add_furniture(structure, "RustedMarketAisleShelf", Vector3(12.0, 9.0, 3.0), Vector3(shelf_x, 4.9, shelf_z), Color(0.29, 0.28, 0.23))
+		_add_furniture(structure, "CheckoutCounter", Vector3(12.0, 4.0, 4.0), Vector3(-32.0, 2.9, 23.0), Color(0.24, 0.20, 0.15))
+		_add_furniture(structure, "ColdStorageCabinet", Vector3(7.0, 9.0, 8.0), Vector3(37.0, 5.4, 20.0), Color(0.34, 0.36, 0.33))
+	else:
+		for index in range(4):
+			var bed_x := -18.0 + float(index % 2) * 34.0
+			var bed_z := -9.0 + float(index / 2) * 18.0
+			_add_furniture(structure, "AbandonedClinicBed", Vector3(12.0, 2.0, 5.0), Vector3(bed_x, 2.6, bed_z), Color(0.48, 0.45, 0.37))
+			_add_furniture(structure, "ClinicBedFrame", Vector3(12.0, 1.0, 5.5), Vector3(bed_x, 1.1, bed_z), Color(0.27, 0.29, 0.27))
+		_add_furniture(structure, "ClinicReceptionDesk", Vector3(18.0, 5.0, 5.0), Vector3(0.0, 3.4, -15.0), Color(0.27, 0.26, 0.22))
+	_add_house_entry_frame(at, size, color)
+	structure.set_meta("interior_floor_area", size.x * size.z)
+	_register_roof_fade_area(at, size)
+
+func _register_roof_fade_area(at: Vector3, size: Vector3) -> void:
+	var roof_fade_area := Area3D.new()
+	roof_fade_area.name = "InteriorRoofFadeArea"
+	roof_fade_area.add_to_group("interior_roof_fade_areas")
+	roof_fade_area.position = at
+	var area_shape := CollisionShape3D.new()
+	var area_box := BoxShape3D.new()
+	area_box.size = Vector3(size.x - 2.0, size.y + 2.0, size.z - 2.0)
+	area_shape.shape = area_box
+	area_shape.position.y = size.y * 0.5
+	roof_fade_area.add_child(area_shape)
+	add_child(roof_fade_area)
+	roof_fade_area.body_entered.connect(_on_house_entered.bind(at, size))
+	roof_fade_area.body_exited.connect(_on_house_exited.bind(at, size))
+
+func _add_local_structure_box(parent: StaticBody3D, label: String, box_size: Vector3, at: Vector3, color: Color, collidable: bool) -> void:
+	var visual := MeshInstance3D.new()
+	visual.name = label
+	var mesh := BoxMesh.new()
+	mesh.size = box_size
+	visual.mesh = mesh
+	visual.position = at
+	visual.material_override = _material(color, 0.98)
+	parent.add_child(visual)
+	if collidable:
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = box_size
+		collision.shape = shape
+		collision.position = at
+		parent.add_child(collision)
+
+func _add_furniture(parent: StaticBody3D, label: String, box_size: Vector3, at: Vector3, color: Color, collidable: bool = true) -> void:
+	_add_local_structure_box(parent, label, box_size, at, color, collidable)
+
+func _add_house_entry_frame(at: Vector3, size: Vector3, color: Color) -> void:
+	var door_z := at.z - size.z * 0.5 - 0.12
+	_box("HouseDoorJambLeft", Vector3(1.0, 9.0, 1.0), Vector3(at.x - 4.0, 4.5, door_z), color.darkened(0.35))
+	_box("HouseDoorJambRight", Vector3(1.0, 9.0, 1.0), Vector3(at.x + 4.0, 4.5, door_z), color.darkened(0.35))
+	_box("HouseDoorLintel", Vector3(9.0, 1.0, 1.0), Vector3(at.x, 9.0, door_z), color.darkened(0.35))
+
+func _on_house_entered(body: Node3D, at: Vector3, size: Vector3) -> void:
+	if body.is_in_group("player"):
+		_set_house_roof_visible(at, size, false)
+
+func _on_house_exited(body: Node3D, at: Vector3, size: Vector3) -> void:
+	if body.is_in_group("player"):
+		_set_house_roof_visible(at, size, true)
+
+func _set_house_roof_visible(at: Vector3, size: Vector3, visible_state: bool) -> void:
+	for roof in get_children():
+		if roof is MeshInstance3D and roof.position.distance_to(at + Vector3(0.0, size.y + 1.0, 0.0)) < 0.1:
+			roof.visible = visible_state
 
 func _add_facade_windows(at: Vector3, size: Vector3, floors: int) -> void:
 	var columns := clampi(floori(size.x / 13.0), 2, 8)

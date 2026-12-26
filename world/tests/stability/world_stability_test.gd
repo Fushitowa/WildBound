@@ -55,11 +55,34 @@ func _run_checks() -> void:
 		_expect(world.get_tree().get_nodes_in_group("city_road_surfaces").size() >= 12, "City roads have static walkable collision surfaces")
 		_expect(world.get_tree().get_nodes_in_group("city_sidewalk_surfaces").size() >= 24, "City sidewalks have static collision surfaces")
 		_expect(city.get_node_or_null("CivicGreenSpace") is MeshInstance3D, "City layout preserves a civic open space")
+		var house := city.get_node_or_null("MapleStreetHouseCollision") as StaticBody3D
+		_expect(house != null and bool(house.get_meta("interior_floor_area", 0.0) > 0.0), "Maple Street House is built as an enterable interior")
+		if house != null:
+			_expect(house.find_children("*", "CollisionShape3D", true, false).size() >= 10, "House contains a furnished interior room layout")
+		_expect(world.get_tree().get_nodes_in_group("interior_roof_fade_areas").size() >= 5, "Playable interiors have occupancy areas for roof visibility")
+		var maple_roof: MeshInstance3D
+		for child in city.get_children():
+			if child is MeshInstance3D and child.position.distance_to(Vector3(-416.0, 21.0, 105.0)) < 0.1:
+				maple_roof = child as MeshInstance3D
+		var spawn_before_interior := player.global_position
+		player.global_position = city.to_global(Vector3(-416.0, 4.0, 105.0))
+		for frame in range(2):
+			await get_tree().physics_frame
+		_expect(maple_roof != null and not maple_roof.visible, "House roof hides when the survivor enters the interior")
+		player.global_position = spawn_before_interior
+		for frame in range(2):
+			await get_tree().physics_frame
+		_expect(maple_roof != null and maple_roof.visible, "House roof returns after the survivor exits the interior")
+		var market := city.get_node_or_null("CountySupermarketCollision") as StaticBody3D
+		var clinic := city.get_node_or_null("HospitalOutpatientWingCollision") as StaticBody3D
+		_expect(market != null and int(market.get_meta("interior_floor_area", 0)) > 0, "Supermarket has a furnished, collidable interior")
+		_expect(clinic != null and int(clinic.get_meta("interior_floor_area", 0)) > 0, "Hospital wing has an interior with beds and reception")
 		var sample := city.get_node_or_null("ResidentialQualitySample") as Node3D
 		_expect(sample != null, "Residential detail quality sample is present")
 		if sample != null:
-			var sample_car := sample.get_node_or_null("AbandonedSamplePickup") as StaticBody3D
-			_expect(sample_car != null and sample_car.find_children("*", "CollisionShape3D", true, false).size() > 0, "Detailed sample pickup blocks the player with a collision hull")
+			var sample_car := sample.get_node_or_null("AbandonedSamplePickup") as VehicleBody3D
+			_expect(sample_car != null and sample_car.find_children("*", "CollisionShape3D", true, false).size() > 0, "Detailed sample pickup has a driveable physics body and collision hull")
+			_expect(sample_car != null and sample_car.find_children("*", "VehicleWheel3D", true, false).size() == 4, "Driveable pickup has four suspension wheels")
 			var porch := sample.get_node_or_null("ResidentialSamplePorchCollision") as StaticBody3D
 			_expect(porch != null and porch.find_children("*", "CollisionShape3D", true, false).size() > 0, "Raised sample porch has walkable collision")
 			var tree_colliders := sample.find_children("*", "StaticBody3D", true, false)
@@ -88,6 +111,25 @@ func _run_checks() -> void:
 	_expect(player.scale.is_equal_approx(Vector3.ONE * 0.8), "Survivor uses a readable world scale")
 	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Player starts at its configured spawn position")
 	_expect(camera.get("follow_target") == player, "Camera targets the active player")
+	var sample_vehicle := world.get_tree().get_first_node_in_group("drivable_vehicles") as VehicleBody3D
+	if sample_vehicle != null:
+		var saved_position := player.global_position
+		player.global_position = sample_vehicle.global_position + Vector3(25.0, 0.0, 0.0)
+		player.call("_try_enter_vehicle")
+		_expect(player.get("current_vehicle") == sample_vehicle and not player.visible, "Interaction hides the survivor and enters the nearby pickup")
+		_expect(camera.get("follow_target") == sample_vehicle, "Camera follows the vehicle while driving")
+		Input.action_press("move_forward")
+		sample_vehicle.call("_physics_process", 0.1)
+		Input.action_release("move_forward")
+		_expect(sample_vehicle.engine_force > 0.0, "Forward input applies engine force to the pickup")
+		Input.action_press("move_right")
+		sample_vehicle.call("_physics_process", 0.1)
+		Input.action_release("move_right")
+		_expect(sample_vehicle.steering > 0.0, "Steering input turns the pickup wheels")
+		player.call("_exit_vehicle")
+		_expect(player.get("current_vehicle") == null and player.visible, "Interaction exits the pickup and restores the survivor")
+		_expect(camera.get("follow_target") == player, "Camera returns to the survivor after exiting the vehicle")
+		player.global_position = saved_position
 	_expect(InputMap.has_action("jump") and not InputMap.action_get_events("jump").is_empty(), "Jump is configured in the project Input Map")
 	_expect(InputMap.has_action("camera_rotate_left") and InputMap.has_action("camera_rotate_right"), "Camera rotation uses Input Map actions")
 	var collision := player.get_node_or_null("PlayerCollider") as CollisionShape3D

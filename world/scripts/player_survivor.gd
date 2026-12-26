@@ -29,6 +29,7 @@ var _landing_recovery_left: float = 0.0
 var _gait_phase: float = 0.0
 var _idle_phase: float = 0.0
 var _sprinting: bool = false
+var current_vehicle: VehicleBody3D
 
 signal animation_state_changed(state: StringName)
 
@@ -45,6 +46,9 @@ func _ready() -> void:
     _build_collision()
 
 func _physics_process(delta: float) -> void:
+    if is_instance_valid(current_vehicle):
+        velocity = Vector3.ZERO
+        return
     if is_dead:
         velocity = Vector3.ZERO
         _set_animation_state(&"dead")
@@ -120,8 +124,56 @@ func _unhandled_input(event: InputEvent) -> void:
     var is_echo := event is InputEventKey and (event as InputEventKey).echo
     if event.is_action_pressed("jump") and not is_echo:
         queue_jump()
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F:
+        if is_instance_valid(current_vehicle):
+            _exit_vehicle()
+        else:
+            _try_enter_vehicle()
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
         _respawn(is_dead)
+
+func _try_enter_vehicle() -> void:
+    if is_dead:
+        return
+    var nearest: VehicleBody3D
+    var nearest_distance := 42.0
+    for candidate in get_tree().get_nodes_in_group("drivable_vehicles"):
+        if not candidate is VehicleBody3D:
+            continue
+        var vehicle := candidate as VehicleBody3D
+        var candidate_distance := global_position.distance_to(vehicle.global_position)
+        if candidate_distance < nearest_distance:
+            nearest = vehicle
+            nearest_distance = candidate_distance
+    if nearest == null:
+        return
+    current_vehicle = nearest
+    visible = false
+    collision_layer = 0
+    collision_mask = 0
+    current_vehicle.call("set_driver_active", true)
+    if not is_instance_valid(camera_rig):
+        camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
+    if is_instance_valid(camera_rig):
+        camera_rig.set("follow_target", current_vehicle)
+
+func _exit_vehicle() -> void:
+    if not is_instance_valid(current_vehicle):
+        current_vehicle = null
+        return
+    var vehicle := current_vehicle
+    vehicle.call("set_driver_active", false)
+    var exit_direction := vehicle.global_transform.basis.x.normalized()
+    global_position = vehicle.global_position + exit_direction * 25.0 + Vector3.UP * 2.0
+    velocity = vehicle.linear_velocity
+    visible = true
+    collision_layer = 1
+    collision_mask = 1
+    current_vehicle = null
+    if not is_instance_valid(camera_rig):
+        camera_rig = get_tree().get_first_node_in_group("world_camera") as Camera3D
+    if is_instance_valid(camera_rig):
+        camera_rig.set("follow_target", self)
 
 func queue_jump() -> void:
     if not is_dead:
@@ -153,6 +205,8 @@ func _respawn(restore_stats: bool) -> void:
 func _on_survival_died() -> void:
     if is_dead:
         return
+    if is_instance_valid(current_vehicle):
+        _exit_vehicle()
     is_dead = true
     velocity = Vector3.ZERO
     _jump_buffer_left = 0.0
