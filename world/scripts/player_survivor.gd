@@ -196,18 +196,35 @@ func _build_survivor_visual() -> void:
     _box("ChestPouch", Vector3(1.75, 1.8, 0.95), Vector3(1.2, 8.4, -2.25), pack)
     _capsule("Neck", 0.9, 1.8, Vector3(0.0, 15.8, 0.0), skin)
     _sphere("Head", 1.95, Vector3(0.0, 18.25, 0.0), skin)
-    _sphere("Hair", 1.98, Vector3(0.0, 19.55, 0.30), hair)
+    _ellipsoid("HairCap", Vector3(2.02, 1.16, 1.82), Vector3(0.0, 19.65, 0.18), hair)
     _sphere("EarLeft", 0.38, Vector3(-1.75, 18.2, 0.0), skin)
     _sphere("EarRight", 0.38, Vector3(1.75, 18.2, 0.0), skin)
-    _box("Nose", Vector3(0.55, 0.75, 0.8), Vector3(0.0, 18.0, -1.85), skin)
+    _sphere("SideburnLeft", 0.42, Vector3(-1.48, 18.35, -0.68), hair)
+    _sphere("SideburnRight", 0.42, Vector3(1.48, 18.35, -0.68), hair)
+    for side in [-1.0, 1.0]:
+        _sphere("EyeWhite", 0.28, Vector3(side * 0.7, 18.62, -1.74), Color(0.82, 0.78, 0.68))
+        _sphere("Iris", 0.15, Vector3(side * 0.7, 18.62, -1.98), Color(0.24, 0.20, 0.13))
+        _sphere("Pupil", 0.075, Vector3(side * 0.7, 18.62, -2.105), Color(0.045, 0.035, 0.025))
+        _box("Brow", Vector3(0.72, 0.17, 0.28), Vector3(side * 0.7, 19.02, -1.77), hair)
+    _capsule("NoseBridge", 0.23, 1.1, Vector3(0.0, 18.12, -1.82), skin)
+    _sphere("NoseTip", 0.3, Vector3(0.0, 17.85, -2.02), skin)
+    _box("Mouth", Vector3(0.72, 0.12, 0.20), Vector3(0.0, 17.48, -1.86), Color(0.22, 0.11, 0.09))
+    _ellipsoid("JawStubble", Vector3(0.78, 0.48, 0.54), Vector3(0.0, 16.98, -1.12), Color(0.22, 0.18, 0.14))
     _box("Scarf", Vector3(3.8, 1.2, 2.5), Vector3(0.0, 15.2, -0.2), Color(0.40, 0.19, 0.13))
 
     for side in [-1.0, 1.0]:
         var side_name := "Left" if side < 0.0 else "Right"
         var arm_attachment := _create_bone_attachment(side_name + "ArmAttachment", side_name + "UpperArm")
-        _capsule("Sleeve", 1.15, 8.2, Vector3(0.0, -3.3, 0.0), jacket_trim, Vector3(0.0, 0.0, side * -0.16), arm_attachment)
-        _box("JacketCuff", Vector3(2.25, 1.15, 2.0), Vector3(0.0, -6.6, 0.0), jacket, arm_attachment)
-        _sphere("Glove", 0.95, Vector3(side * 0.5, -7.75, -0.12), cloth_dark, arm_attachment)
+        _capsule("ShoulderSleeve", 1.35, 4.2, Vector3(0.0, -0.2, 0.0), jacket, Vector3(0.0, 0.0, side * -0.14), arm_attachment)
+        _capsule("UpperArmSleeve", 1.18, 5.7, Vector3(0.0, -2.15, 0.0), jacket_trim, Vector3(0.0, 0.0, side * -0.08), arm_attachment)
+        _sphere("ElbowPad", 1.02, Vector3(0.0, -3.9, 0.12), vest, arm_attachment)
+        var forearm_attachment := _create_bone_attachment(side_name + "ForearmAttachment", side_name + "LowerArm")
+        _capsule("ForearmSleeve", 1.02, 5.2, Vector3(0.0, -1.85, 0.0), jacket_trim, Vector3(0.0, 0.0, side * 0.07), forearm_attachment)
+        _box("ForearmWrap", Vector3(1.9, 0.9, 1.8), Vector3(0.0, -3.45, -0.04), cloth_dark, forearm_attachment)
+        var hand_attachment := _create_bone_attachment(side_name + "HandAttachment", side_name + "Hand")
+        _box("GlovePalm", Vector3(1.65, 1.85, 1.4), Vector3(0.0, -0.65, -0.14), cloth_dark, hand_attachment)
+        _box("GloveThumb", Vector3(0.62, 1.2, 1.15), Vector3(side * 0.82, -0.38, -0.2), cloth_dark, hand_attachment)
+        _box("GloveKnuckleGuard", Vector3(1.5, 0.45, 1.25), Vector3(0.0, -0.18, -0.82), jacket, hand_attachment)
 
         var leg_attachment := _create_bone_attachment(side_name + "LegAttachment", side_name + "UpperLeg")
         _capsule("TrouserLeg", 1.25, 8.0, Vector3(0.0, -3.25, 0.0), trousers, Vector3.ZERO, leg_attachment)
@@ -294,6 +311,8 @@ func _animate_limbs(delta: float, grounded: bool, horizontal_speed: float, sprin
 
     var left_arm_target := 0.0
     var right_arm_target := 0.0
+    var left_forearm_target := 0.14
+    var right_forearm_target := 0.14
     var left_leg_target := 0.0
     var right_leg_target := 0.0
     if animation_state == &"walking" or animation_state == &"sprinting":
@@ -306,34 +325,48 @@ func _animate_limbs(delta: float, grounded: bool, horizontal_speed: float, sprin
         right_leg_target = -swing
         left_arm_target = -swing * 0.78
         right_arm_target = swing * 0.78
+        left_forearm_target = 0.24 if sprinting else 0.18
+        right_forearm_target = 0.24 if sprinting else 0.18
     elif animation_state == &"jump_start" or animation_state == &"jump_ascending":
         left_arm_target = -0.42
         right_arm_target = -0.42
+        left_forearm_target = 0.32
+        right_forearm_target = 0.32
         left_leg_target = 0.20
         right_leg_target = 0.20
     elif animation_state == &"jump_falling":
         left_arm_target = 0.30
         right_arm_target = 0.30
+        left_forearm_target = 0.38
+        right_forearm_target = 0.38
         left_leg_target = -0.16
         right_leg_target = -0.16
     elif animation_state == &"landing":
         left_arm_target = 0.18
         right_arm_target = 0.18
+        left_forearm_target = 0.42
+        right_forearm_target = 0.42
         left_leg_target = -0.28
         right_leg_target = -0.28
     elif animation_state == &"dead":
         left_arm_target = -0.25
         right_arm_target = 0.25
+        left_forearm_target = 0.28
+        right_forearm_target = 0.28
         left_leg_target = 0.08
         right_leg_target = -0.08
     elif grounded:
         _idle_phase += delta
         left_arm_target = sin(_idle_phase * 1.3) * 0.018
         right_arm_target = -left_arm_target
+        left_forearm_target = 0.14 + sin(_idle_phase * 0.9) * 0.025
+        right_forearm_target = left_forearm_target
 
     var blend := 1.0 - exp(-14.0 * delta)
     _blend_bone_rotation("LeftUpperArm", left_arm_target, blend)
     _blend_bone_rotation("RightUpperArm", right_arm_target, blend)
+    _blend_bone_rotation("LeftLowerArm", left_forearm_target, blend)
+    _blend_bone_rotation("RightLowerArm", right_forearm_target, blend)
     _blend_bone_rotation("LeftUpperLeg", left_leg_target, blend)
     _blend_bone_rotation("RightUpperLeg", right_leg_target, blend)
     # Keep the boot soles level while the upper legs swing, preventing toe clipping.
@@ -372,6 +405,20 @@ func _sphere(label: String, radius: float, at: Vector3, color: Color, parent: No
     mesh_instance.position = at
     mesh_instance.material_override = _material(color)
     (visual_root if parent == null else parent).add_child(mesh_instance)
+    if label in ["EyeWhite", "Iris", "Pupil"]:
+        mesh_instance.add_to_group("survivor_face_details")
+
+func _ellipsoid(label: String, radii: Vector3, at: Vector3, color: Color, parent: Node3D = null) -> void:
+    var mesh_instance := MeshInstance3D.new()
+    mesh_instance.name = label
+    var mesh := SphereMesh.new()
+    mesh.radius = 1.0
+    mesh.height = 2.0
+    mesh_instance.mesh = mesh
+    mesh_instance.scale = radii
+    mesh_instance.position = at
+    mesh_instance.material_override = _material(color)
+    (visual_root if parent == null else parent).add_child(mesh_instance)
 
 func _box(label: String, size: Vector3, at: Vector3, color: Color, parent: Node3D = null) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -382,6 +429,10 @@ func _box(label: String, size: Vector3, at: Vector3, color: Color, parent: Node3
     mesh_instance.position = at
     mesh_instance.material_override = _material(color)
     (visual_root if parent == null else parent).add_child(mesh_instance)
+    if label in ["Brow", "Mouth"]:
+        mesh_instance.add_to_group("survivor_face_details")
+    elif label in ["GlovePalm", "GloveThumb", "GloveKnuckleGuard"]:
+        mesh_instance.add_to_group("survivor_hand_details")
 
 func _material(color: Color) -> StandardMaterial3D:
     var key := color.to_html()

@@ -60,6 +60,8 @@ func _run_checks() -> void:
 	_expect(world.get_tree().get_nodes_in_group("player").size() == 1, "World contains exactly one active player")
 	var visual_root := player.get_node_or_null("SurvivorVisual") as Node3D
 	_expect(visual_root != null and visual_root.visible, "Survivor visual root is visible")
+	_expect(world.get_tree().get_nodes_in_group("survivor_face_details").size() >= 9, "Survivor face has eyes, brows, and a readable mouth")
+	_expect(world.get_tree().get_nodes_in_group("survivor_hand_details").size() >= 6, "Survivor gloves have separate palm, thumb, and knuckle details")
 	var character_meshes: Array[Node] = []
 	if visual_root != null:
 		character_meshes = visual_root.find_children("*", "MeshInstance3D", true, false)
@@ -70,6 +72,8 @@ func _run_checks() -> void:
 		var pelvis_bone := skeleton.find_bone("Pelvis")
 		_expect(pelvis_bone >= 0 and skeleton.get_bone_global_pose(pelvis_bone).origin.y > 6.0, "Skeleton rest pose is applied before limb visuals attach")
 	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftArmAttachment") is BoneAttachment3D, "Animated arm geometry is attached to the rig")
+	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftForearmAttachment") is BoneAttachment3D, "Forearm geometry follows the articulated elbow bone")
+	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftHandAttachment") is BoneAttachment3D, "Glove geometry follows the articulated wrist and hand bones")
 	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/RightLegAttachment") is BoneAttachment3D, "Animated leg geometry is attached to the rig")
 	_expect(player.get_node_or_null("SurvivorVisual/SurvivorSkeleton/LeftFootAttachment") is BoneAttachment3D, "Boots attach to articulated feet independently of collision")
 	_expect(player.scale.is_equal_approx(Vector3.ONE * 0.8), "Survivor uses a readable world scale")
