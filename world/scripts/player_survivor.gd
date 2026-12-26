@@ -145,7 +145,7 @@ func _respawn(restore_stats: bool) -> void:
     _sprinting = false
     _set_animation_state(&"idle")
     if is_instance_valid(camera_rig):
-        camera_rig.set("focus_point", global_position)
+        camera_rig.set("focus_point", global_position + Vector3.UP * float(camera_rig.get("focus_height")))
     if restore_stats and survival != null:
         survival.call("reset_for_respawn")
         respawned_from_death.emit()

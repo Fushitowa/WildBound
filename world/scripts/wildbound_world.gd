@@ -231,12 +231,12 @@ func _create_camera() -> void:
 	var camera := CameraRig.new()
 	camera.name = "TopDownCamera"
 	camera.top_level = true
-	camera.min_distance = 180.0
-	camera.max_distance = 4200.0
-	# Keep the survivor large enough to read immediately while retaining a useful view of the road.
-	camera.distance = 220.0
-	camera.zoom_speed = 120.0
-	camera.top_down_angle = 58.0
+	camera.min_distance = 48.0
+	camera.max_distance = 360.0
+	# Keep the survivor readable while leaving enough space to scan the street ahead.
+	camera.distance = 120.0
+	camera.zoom_speed = 18.0
+	camera.follow_angle_degrees = 24.0
 	camera.follow_smoothing = 8.0
 	camera.follow_target = get_node("PlayerSurvivor")
 	add_child(camera)

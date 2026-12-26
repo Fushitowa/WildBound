@@ -233,7 +233,7 @@ func _run_checks() -> void:
 	_expect(not death_overlay.visible, "Respawn hides the death interface")
 	_expect(is_equal_approx(float(survival.get("health")), 100.0), "Death respawn restores health")
 	_expect(player.global_position.is_equal_approx(player.get("respawn_position")), "Death respawn restores authored position")
-	_expect((camera.get("focus_point") as Vector3).is_equal_approx(player.global_position), "Camera focus resets with the player")
+	_expect((camera.get("focus_point") as Vector3).is_equal_approx(player.global_position + Vector3.UP * float(camera.get("focus_height"))), "Third-person camera focus resets at survivor height")
 	survival.set("hunger", 42.0)
 	player.global_position.y = -100.0
 	player.call("_physics_process", 0.1)
@@ -253,6 +253,23 @@ func _run_checks() -> void:
 	camera.call("_process", 0.1)
 	_expect(float(camera.get("distance")) < start_distance, "Camera zoom eases toward its target")
 	_expect(float(camera.get("distance")) >= float(camera.get("min_distance")), "Camera zoom stays above its minimum")
+	var focus_point: Vector3 = camera.get("focus_point")
+	var camera_offset := camera.global_position - focus_point
+	_expect(camera_offset.z > 0.0 and camera_offset.y > 0.0, "Third-person camera stays behind and above the survivor")
+	var obstruction := StaticBody3D.new()
+	obstruction.name = "CameraCollisionTestObstacle"
+	var obstruction_shape := CollisionShape3D.new()
+	var obstruction_box := BoxShape3D.new()
+	obstruction_box.size = Vector3(18.0, 18.0, 18.0)
+	obstruction_shape.shape = obstruction_box
+	obstruction.add_child(obstruction_shape)
+	var ray_direction := camera_offset.normalized()
+	world.add_child(obstruction)
+	obstruction.global_position = focus_point + ray_direction * 55.0
+	await get_tree().physics_frame
+	camera.call("_update_transform")
+	_expect(float(camera.get("effective_distance")) < float(camera.get("distance")), "Camera collision pulls the view in front of solid cover")
+	obstruction.queue_free()
 	_finish(world)
 
 func _expect(condition: bool, description: String) -> void:
