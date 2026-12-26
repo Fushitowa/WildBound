@@ -162,6 +162,8 @@ func _on_survival_died() -> void:
 func _build_collision() -> void:
     safe_margin = 0.08
     floor_snap_length = 4.0
+    collision_layer = 1
+    collision_mask = 1
     var capsule := CapsuleShape3D.new()
     capsule.radius = 3.5
     capsule.height = 22.0

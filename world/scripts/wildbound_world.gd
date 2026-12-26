@@ -136,10 +136,18 @@ func _create_abandoned_set_dressing() -> void:
 	_rusted_barrels(Vector3(410, 0, 190), 9)
 
 func _wrecked_vehicle(vehicle_position: Vector3, color: Color, yaw: float) -> void:
-	var vehicle := Node3D.new()
+	var vehicle := StaticBody3D.new()
 	vehicle.name = "AbandonedVehicle"
+	vehicle.add_to_group("world_obstacles")
+	vehicle.add_to_group("world_vehicles")
 	vehicle.position = vehicle_position
 	vehicle.rotation.y = yaw
+	var collision := CollisionShape3D.new()
+	var hull := BoxShape3D.new()
+	hull.size = Vector3(28.0, 15.0, 22.0)
+	collision.shape = hull
+	collision.position.y = 10.0
+	vehicle.add_child(collision)
 	add_child(vehicle)
 
 	var body := MeshInstance3D.new()
@@ -529,6 +537,7 @@ func _building(label: String, building_position: Vector3, size: Vector3, color: 
 		_building_details(parent, size, color)
 	var building_body := StaticBody3D.new()
 	building_body.name = "BuildingCollision"
+	building_body.add_to_group("world_obstacles")
 	var building_shape := CollisionShape3D.new()
 	var building_box := BoxShape3D.new()
 	building_box.size = size

@@ -31,6 +31,15 @@ func _run_checks() -> void:
 	if city != null:
 		var city_buildings := world.get_tree().get_nodes_in_group("city_buildings")
 		_expect(city_buildings.size() >= 28, "City contains distinct collidable buildings across its districts")
+		var fence_colliders := world.get_tree().get_nodes_in_group("city_fences")
+		_expect(fence_colliders.size() >= 4, "Visible residential fences have collision bodies")
+		var vehicle_colliders := world.get_tree().get_nodes_in_group("world_vehicles")
+		_expect(vehicle_colliders.size() >= 12, "Abandoned vehicles have collision bodies")
+		var missing_obstacle_shapes := 0
+		for obstacle in world.get_tree().get_nodes_in_group("world_obstacles"):
+			if obstacle.find_children("*", "CollisionShape3D", true, false).is_empty():
+				missing_obstacle_shapes += 1
+		_expect(missing_obstacle_shapes == 0, "World obstacle bodies each contain active collision shapes")
 		var hospital_found := false
 		var supermarket_found := false
 		for building in city_buildings:
@@ -83,6 +92,18 @@ func _run_checks() -> void:
 	_expect(InputMap.has_action("camera_rotate_left") and InputMap.has_action("camera_rotate_right"), "Camera rotation uses Input Map actions")
 	var collision := player.get_node_or_null("PlayerCollider") as CollisionShape3D
 	_expect(collision != null and collision.shape is CapsuleShape3D, "Player has a capsule collider")
+	_expect((player.collision_layer & 1) != 0 and (player.collision_mask & 1) != 0, "Player collider shares the solid-world collision layer and mask")
+	var test_wall := StaticBody3D.new()
+	var test_wall_shape := CollisionShape3D.new()
+	var test_wall_box := BoxShape3D.new()
+	test_wall_box.size = Vector3(8.0, 30.0, 30.0)
+	test_wall_shape.shape = test_wall_box
+	test_wall.add_child(test_wall_shape)
+	add_child(test_wall)
+	test_wall.global_position = player.global_position + Vector3(24.0, 10.0, 0.0)
+	await get_tree().physics_frame
+	_expect(player.test_move(player.global_transform, Vector3(36.0, 0.0, 0.0)), "CharacterBody3D stops at a solid wall instead of ghosting through")
+	test_wall.queue_free()
 	for frame in range(10):
 		await get_tree().physics_frame
 	_expect(player.is_on_floor(), "Player settles onto the starting ground")

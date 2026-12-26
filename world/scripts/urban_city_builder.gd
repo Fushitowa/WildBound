@@ -206,6 +206,8 @@ func _flush_sample_box_batches() -> void:
 func _add_sample_car(parent: Node3D, at: Vector3, body_color: Color) -> void:
 	var car := StaticBody3D.new()
 	car.name = "AbandonedSamplePickup"
+	car.add_to_group("world_obstacles")
+	car.add_to_group("world_vehicles")
 	car.position = at
 	var hull := CollisionShape3D.new()
 	var hull_shape := BoxShape3D.new()
@@ -396,6 +398,7 @@ func _building(spec: Dictionary) -> void:
 	var structure := StaticBody3D.new()
 	structure.name = str(spec["name"]).replace(" ", "") + "Collision"
 	structure.add_to_group("city_buildings")
+	structure.add_to_group("world_obstacles")
 	structure.set_meta("landmark_name", spec["name"])
 	structure.position = at
 	var shape := CollisionShape3D.new()
@@ -526,6 +529,7 @@ func _add_rooftop_unit(at: Vector3, size: Vector3, color: Color) -> void:
 func _add_garage(at: Vector3) -> void:
 	var garage := StaticBody3D.new()
 	garage.name = "ResidentialGarage"
+	garage.add_to_group("world_obstacles")
 	garage.position = at
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(23,12,22)
@@ -558,6 +562,24 @@ func _add_fence(center: Vector3, size: Vector2) -> void:
 		end.position = center + Vector3(side*size.x*0.5,1.6,0.0)
 		end.material_override = fence.material_override
 		add_child(end)
+	var fence_collision := StaticBody3D.new()
+	fence_collision.name = "ResidentialFenceCollision"
+	fence_collision.add_to_group("city_fences")
+	fence_collision.add_to_group("world_obstacles")
+	fence_collision.position = center
+	_add_local_box_collision(fence_collision, Vector3(size.x, 3.2, 0.8), Vector3(0.0, 1.6, size.y * 0.5))
+	for side in [-1.0, 1.0]:
+		_add_local_box_collision(fence_collision, Vector3(0.8, 3.2, size.y), Vector3(side * size.x * 0.5, 1.6, 0.0))
+	add_child(fence_collision)
+
+func _add_local_box_collision(parent: Node3D, size: Vector3, at: Vector3) -> CollisionShape3D:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.position = at
+	parent.add_child(shape)
+	return shape
 
 func _add_parking_lot(at: Vector3, size: Vector2) -> void:
 	var asphalt := MeshInstance3D.new()
@@ -585,6 +607,8 @@ func _vehicle(at: Vector3, kind: String, color: Color, yaw: float) -> void:
 	elif kind == "Pickup": dimensions = Vector3(39.0,11.0,18.0)
 	var vehicle := StaticBody3D.new()
 	vehicle.name = "Abandoned" + kind
+	vehicle.add_to_group("world_obstacles")
+	vehicle.add_to_group("world_vehicles")
 	vehicle.position = at
 	vehicle.rotation.y = yaw
 	var shape := CollisionShape3D.new()
@@ -612,6 +636,7 @@ func _vehicle(at: Vector3, kind: String, color: Color, yaw: float) -> void:
 func _add_container(at: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
 	body.name = "RustedShippingContainer"
+	body.add_to_group("world_obstacles")
 	body.position = at
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(27.0,12.0,9.0)
@@ -631,6 +656,7 @@ func _add_container(at: Vector3, color: Color) -> void:
 func _add_fuel_tank(at: Vector3, radius: float, height: float) -> void:
 	var body := StaticBody3D.new()
 	body.name = "IndustrialFuelTank"
+	body.add_to_group("world_obstacles")
 	body.position = at
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
